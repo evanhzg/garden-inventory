@@ -69,12 +69,18 @@ public static class CCSPlayerControllerExtensions
         {
             if (self.IsValid)
             {
-                self.PrintToChat(
-                    CSS.Plugin.Localizer[
-                        "invsim.ws_completed",
-                        InventorySimulatorCtx.GetChatPrefix()
-                    ]
-                );
+                var prefix = InventorySimulatorCtx.GetChatPrefix();
+                self.PrintToChat(CSS.Plugin.Localizer["invsim.ws_completed", prefix]);
+
+                // The season line rides along on the same fetch, so refreshing
+                // your skins also tells you where you are.
+                var refreshed = self.GetState().Inventory;
+                if (refreshed?.Season is not null)
+                {
+                    self.PrintToChat(CSS.Plugin.Localizer[
+                        "invsim.season_kills", prefix, refreshed.Season, refreshed.SeasonKills]);
+                }
+
                 self.HandleInventoryLoad();
                 self.HandlePostRefreshInventory(oldInventory);
             }

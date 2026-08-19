@@ -14,6 +14,8 @@
   "invsim.loadout_not_found": "{0}No loadout named '{1}'. Yours: {2}",
   "invsim.loadout_error": "{0}The website refused it: {1}",
   "invsim.loadout_failed": "{0}Could not switch loadout — do you have an inventory on the website?",
+  "invsim.season_kills": "{0}{1}: {2} kills so far this season.",
+  "invsim.season_kills_suffix": "kills this season",
   "invsim.loadouts_header": "{0}你的配装（{1}）：",
   "invsim.loadouts_empty": "{0}你还没有配装——去网站创建吧！",
   "invsim.loadout_menu_title": "█░ 配装 ░█",

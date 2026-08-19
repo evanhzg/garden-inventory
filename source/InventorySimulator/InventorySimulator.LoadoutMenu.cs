@@ -20,6 +20,19 @@ public partial class InventorySimulator
         public List<LoadoutInfo> Loadouts = [];
         public int Index;
         public bool ButtonHeld;
+
+        /// <summary>The running season's name, or null between seasons.</summary>
+        public string? Season;
+
+        /// <summary>
+        /// The player's kills this season, with anything.
+        ///
+        /// The StatTrak number on a gun counts that gun. This counts the person
+        /// holding it — the figure that says how their season is going, and the
+        /// one no weapon can show, because a kill with a plain gun leaves no
+        /// counter behind anywhere.
+        /// </summary>
+        public int SeasonKills;
     }
 
     private readonly Dictionary<ulong, LoadoutMenuState> _loadoutMenus = new();
@@ -160,6 +173,11 @@ public partial class InventorySimulator
                 }
 
                 player.PrintToChat(Localizer["invsim.loadouts_header", prefix, loadouts.Count]);
+                if (response?.Season is not null)
+                {
+                    player.PrintToChat(Localizer[
+                        "invsim.season_kills", prefix, response.Season, response.SeasonKills]);
+                }
                 foreach (var loadout in loadouts)
                 {
                     player.PrintToChat($" {ChatColors.Grey}-{ChatColors.Default} " +
@@ -223,6 +241,8 @@ public partial class InventorySimulator
                 {
                     Loadouts = loadouts,
                     Index = Math.Max(0, loadouts.FindIndex(l => l.Active)),
+                    Season = response?.Season,
+                    SeasonKills = response?.SeasonKills ?? 0,
                 };
                 FreezeForMenu(player);
             });
@@ -347,6 +367,15 @@ public partial class InventorySimulator
     {
         var builder = new StringBuilder();
         builder.AppendLine($"<font color='#d946ef'>{Localizer["invsim.loadout_menu_title"]}</font><br>");
+
+        // Whose season this is, above the loadouts.
+        if (state.Season is not null)
+        {
+            builder.AppendLine(
+                $"<font color='#9A9A9A'>{state.Season} · </font>" +
+                $"<font color='#6fcf7f'>{state.SeasonKills}</font>" +
+                $"<font color='#9A9A9A'> {Localizer["invsim.season_kills_suffix"]}</font><br><br>");
+        }
 
         for (var i = 0; i < state.Loadouts.Count; i++)
         {

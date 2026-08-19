@@ -15,6 +15,23 @@ public class PlayerInventory(EquippedV4Response data)
     public InventoryItem? MusicKit => _data.MusicKit;
     public InventoryItem? Graffiti => _data.Graffiti;
 
+    /// <summary>The running season's name, or null between seasons.</summary>
+    public string? Season => _data.Season;
+
+    /// <summary>
+    /// The owner's kills this season, with anything.
+    ///
+    /// Distinct from any item's <c>Stattrak</c>, which counts one gun. Carried
+    /// on the inventory because it arrives with it — the same fetch, on connect
+    /// and on every !ws — rather than being asked for separately.
+    ///
+    /// Not live: it is as fresh as the last fetch, which is the honest thing to
+    /// show. The plugin bumps a weapon's own counter locally on each kill so the
+    /// number painted on the gun keeps up; this one is the website's tally and
+    /// moves when the website is next asked.
+    /// </summary>
+    public int SeasonKills => _data.SeasonKills;
+
     public Dictionary<(int paint, float wear), (ushort def, string stickers)> WeaponWearCache = [];
 
     public static PlayerInventory Empty() => new(new());
