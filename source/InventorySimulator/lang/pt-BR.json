@@ -1,0 +1,20 @@
+{
+  "invsim.announce": "{0}Acesse seu inventário em {1}.",
+  "invsim.ws_new": "{0}Seu inventário será atualizado em instantes.",
+  "invsim.ws_in_progress": "{0}Seu inventário está sendo atualizado.",
+  "invsim.ws_cooldown": "{0}Você não pode atualizar seu inventário agora. Aguarde {1} segundos.",
+  "invsim.ws_completed": "{0}Seu inventário foi atualizado.",
+  "invsim.spray_cooldown": "{0}Você não pode grafitar agora. Aguarde {1} segundos.",
+  "invsim.login_in_progress": "{0}Tentando autenticar ao seu inventário...",
+  "invsim.login": "{0}Acesse {1} para ver seu inventário.",
+  "invsim.login_failed": "{0}Não foi possível autenticar ao seu inventário, tente novamente mais tarde.",
+  "invsim.loadout_usage": "{0}Usage: !loadout <name> — switch to one of your website loadouts.",
+  "invsim.loadout_disabled": "{0}Loadout switching is not configured on this server (missing API key).",
+  "invsim.loadout_selected": "{0}Loadout '{1}' equipped — applied to your current team.",
+  "invsim.loadout_not_found": "{0}No loadout named '{1}'. Yours: {2}",
+  "invsim.loadout_failed": "{0}Could not switch loadout — do you have an inventory on the website?",
+  "invsim.loadouts_header": "{0}Seus loadouts ({1}):",
+  "invsim.loadouts_empty": "{0}Você ainda não tem loadouts — crie no site!",
+  "invsim.loadout_menu_title": "█░ LOADOUTS ░█",
+  "invsim.loadout_menu_random": "🎲 Aleatório"
+}

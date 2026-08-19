@@ -1,0 +1,20 @@
+{
+  "invsim.announce": "{0}请访问 {1} 查看您的库存。",
+  "invsim.ws_new": "{0}您的库存即将刷新。",
+  "invsim.ws_in_progress": "{0}您的库存正在刷新中。",
+  "invsim.ws_cooldown": "{0}您现在无法刷新库存。请等待 {1} 秒后重试。",
+  "invsim.ws_completed": "{0}您的库存已刷新。",
+  "invsim.spray_cooldown": "{0}您现在暂时无法使用涂鸦，请等待 {1} 秒后再试。",
+  "invsim.login_in_progress": "{0}正在尝试登录您的库存...",
+  "invsim.login": "{0}访问 {1} 以查看您的库存。",
+  "invsim.login_failed": "{0}无法登录您的库存，请稍后再试。",
+  "invsim.loadout_usage": "{0}Usage: !loadout <name> — switch to one of your website loadouts.",
+  "invsim.loadout_disabled": "{0}Loadout switching is not configured on this server (missing API key).",
+  "invsim.loadout_selected": "{0}Loadout '{1}' equipped — applied to your current team.",
+  "invsim.loadout_not_found": "{0}No loadout named '{1}'. Yours: {2}",
+  "invsim.loadout_failed": "{0}Could not switch loadout — do you have an inventory on the website?",
+  "invsim.loadouts_header": "{0}你的配装（{1}）：",
+  "invsim.loadouts_empty": "{0}你还没有配装——去网站创建吧！",
+  "invsim.loadout_menu_title": "█░ 配装 ░█",
+  "invsim.loadout_menu_random": "🎲 随机"
+}

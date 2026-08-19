@@ -1,0 +1,20 @@
+{
+  "invsim.announce": "{0}Access your inventory at {1}.",
+  "invsim.ws_new": "{0}Your inventory will be refreshed shortly.",
+  "invsim.ws_in_progress": "{0}Your inventory is being refreshed.",
+  "invsim.ws_cooldown": "{0}You cannot refresh your inventory right now. Please wait {1} seconds.",
+  "invsim.ws_completed": "{0}Your inventory has been refreshed.",
+  "invsim.spray_cooldown": "{0}You cannot spray right now. Please wait {1} seconds.",
+  "invsim.login_in_progress": "{0}Trying to authenticate to your inventory...",
+  "invsim.login": "{0}Access {1} to view your inventory.",
+  "invsim.login_failed": "{0}Unable to authenticate to your inventory, please try again later.",
+  "invsim.loadout_usage": "{0}Usage: !loadout <name|random> (no args = menu) — !loadouts lists yours.",
+  "invsim.loadout_disabled": "{0}Loadout switching is not configured on this server (missing API key).",
+  "invsim.loadout_selected": "{0}Loadout '{1}' equipped — applied to your current team.",
+  "invsim.loadout_not_found": "{0}No loadout named '{1}'. Yours: {2}",
+  "invsim.loadout_failed": "{0}Could not switch loadout — do you have an inventory on the website?",
+  "invsim.loadouts_header": "{0}Your loadouts ({1}):",
+  "invsim.loadouts_empty": "{0}You have no loadouts yet — create some on the website!",
+  "invsim.loadout_menu_title": "█░ LOADOUTS ░█",
+  "invsim.loadout_menu_random": "🎲 Random"
+}
