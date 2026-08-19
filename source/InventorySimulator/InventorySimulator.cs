@@ -45,16 +45,65 @@ public partial class InventorySimulator : BasePlugin
                     player.GetState().Inventory = inventory;
     }
 
+    /// <summary>Whether the ActivatePlayer hook is on, which the convar decides.</summary>
+    private bool _activateHooked;
+
+    /// <summary>
+    /// Guarded on the current state rather than acting on every raise: a convar
+    /// set twice to the same value used to hook twice, and the second unhook
+    /// then had nothing to remove — a detour left installed pointing at this
+    /// assembly, and a segfault the moment the plugin is replaced.
+    /// </summary>
     public void OnIsRequireInventoryChanged(object? _, bool value)
     {
-        if (ConVars.IsRequireInventory.Value)
+        if (value == _activateHooked)
+            return;
+
+        if (value)
             Natives.CServerSideClientBase_ActivatePlayer.Hook(OnActivatePlayerPre, HookMode.Pre);
         else
             Natives.CServerSideClientBase_ActivatePlayer.Unhook(OnActivatePlayerPre, HookMode.Pre);
+
+        _activateHooked = value;
     }
 
+    /// <summary>
+    /// Take every hook back out, in the order they went in.
+    ///
+    /// <b>This is not tidiness.</b> A CounterStrikeSharp plugin is unloaded by
+    /// dropping its AssemblyLoadContext, but a native detour installed with
+    /// MemoryFunction.Hook is a pointer the game keeps — nobody removes it on
+    /// the plugin's behalf. Leave one behind and the trampoline is still in
+    /// CCSPlayerController::ProcessUsercmds, which the engine calls for every
+    /// player every tick, jumping into a managed stub that no longer exists.
+    /// The server does not throw; it segfaults seconds after the reload, with
+    /// nothing in any log to connect the two. That is what "the server dies
+    /// whenever I redeploy skins" was.
+    ///
+    /// The convar subscriptions matter for the same reason: ValueChanged holds
+    /// a delegate into this assembly, and cfg/garden-inventory.cfg is exec'd on
+    /// every map start.
+    /// </summary>
     public override void Unload(bool hotReload)
     {
+        ConVars.File.ValueChanged -= OnFileChanged;
+        ConVars.IsRequireInventory.ValueChanged -= OnIsRequireInventoryChanged;
+
+        if (_activateHooked)
+        {
+            Natives.CServerSideClientBase_ActivatePlayer.Unhook(OnActivatePlayerPre, HookMode.Pre);
+            _activateHooked = false;
+        }
+
+        Natives.CCSPlayerInventory_GetItemInLoadout.Unhook(GetItemInLoadout, HookMode.Post);
+        VirtualFunctions.GiveNamedItemFunc.Unhook(OnGiveNamedItemPre, HookMode.Pre);
+        Natives.CCSPlayerController_ProcessUsercmds.Unhook(OnProcessUsercmds, HookMode.Post);
+
+        RemoveListener<Listeners.OnEntityCreated>(OnEntityCreated);
+        RemoveListener<Listeners.OnEntityDeleted>(OnEntityDeleted);
+
+        UnloadLoadoutMenu();
+
         CCSPlayerControllerState.ClearAllEconItemView();
     }
 }

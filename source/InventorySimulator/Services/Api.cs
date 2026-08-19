@@ -40,6 +40,14 @@ public class Api
         return GetApiKey() != "";
     }
 
+    /// <summary>
+    /// POST and hand back the response whatever its status, having logged it.
+    ///
+    /// A failing status is deliberately not swallowed here: the website answers
+    /// an unusable request with a JSON body that says why, and that is worth
+    /// showing the player. Reading it safely is <see cref="PostAsync{T}"/>'s
+    /// job, and that is where the care has to be.
+    /// </summary>
     private static async Task<HttpResponseMessage?> SendPostAsync(string url, object request)
     {
         try
@@ -78,16 +86,59 @@ public class Api
         await SendPostAsync(url, request);
     }
 
+    /// <summary>
+    /// POST and read the answer as <typeparamref name="T"/>, or null.
+    ///
+    /// <b>This method must not throw.</b> Every caller is reached from an
+    /// <c>async void</c> — the shape CounterStrikeSharp forces on anything that
+    /// starts work from a game callback — and an exception out of an async void
+    /// is caught by nobody: it goes to the finalizer thread and takes the whole
+    /// server process with it. So a body that is not the JSON we expected is a
+    /// null and a log line, never a JsonException.
+    ///
+    /// That is not hypothetical, and it is why the two early returns above were
+    /// put back as logs rather than removed outright. Reading the body of a
+    /// failing response is worth doing — the website says "not found" and lists
+    /// the loadout names you could have meant, and a player deserves to be told
+    /// that. But /api/increment-item-stattrak and /api/sign-in are routes this
+    /// plugin calls and the website does not implement: they answer 404 with
+    /// Next.js's HTML error page, and handing that to the deserializer ended the
+    /// match for everyone on the server.
+    /// </summary>
     private static async Task<T?> PostAsync<T>(string url, object request)
         where T : class
     {
         var response = await SendPostAsync(url, request);
         if (response == null)
             return null;
-        var responseContent = await response.Content.ReadAsStringAsync();
-        return string.IsNullOrEmpty(responseContent)
-            ? null
-            : JsonSerializer.Deserialize<T>(responseContent);
+
+        string body;
+        try
+        {
+            body = await response.Content.ReadAsStringAsync();
+        }
+        catch (Exception error)
+        {
+            CSS.Plugin.Logger.LogError("POST {Url}: could not read the response: {Message}", url, error.Message);
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(body))
+            return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(body);
+        }
+        catch (JsonException error)
+        {
+            var head = body.Length > 160 ? body[..160] + "…" : body;
+            CSS.Plugin.Logger.LogError(
+                "POST {Url} answered {StatusCode} with something that is not {Type}: {Head} ({Message})",
+                url, response.StatusCode, typeof(T).Name, head.ReplaceLineEndings(" "), error.Message
+            );
+            return null;
+        }
     }
 
     public static async Task<EquippedV4Response?> FetchEquippedAsync(ulong steamId)
@@ -131,9 +182,21 @@ public class Api
         await PostAsync(url, request);
     }
 
+    /// <summary>
+    /// Fire-and-forget StatTrak bump, called from the kill event. async void
+    /// with nobody above it, so it swallows: a counter that did not go up is
+    /// worth a log line, not the server.
+    /// </summary>
     public static async void SendStatTrakIncrement(ulong userId, int targetUid)
     {
-        await SendStatTrakIncrementAsync(userId, targetUid);
+        try
+        {
+            await SendStatTrakIncrementAsync(userId, targetUid);
+        }
+        catch (Exception error)
+        {
+            CSS.Plugin.Logger.LogError("Incrementing StatTrak failed: {Message}", error.ToString());
+        }
     }
 
     public static async Task<SignInUserResponse?> SendSignIn(string userId)

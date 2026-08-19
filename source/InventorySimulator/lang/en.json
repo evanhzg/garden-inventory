@@ -12,6 +12,7 @@
   "invsim.loadout_disabled": "{0}Loadout switching is not configured on this server (missing API key).",
   "invsim.loadout_selected": "{0}Loadout '{1}' equipped — applied to your current team.",
   "invsim.loadout_not_found": "{0}No loadout named '{1}'. Yours: {2}",
+  "invsim.loadout_error": "{0}The website refused it: {1}",
   "invsim.loadout_failed": "{0}Could not switch loadout — do you have an inventory on the website?",
   "invsim.loadouts_header": "{0}Your loadouts ({1}):",
   "invsim.loadouts_empty": "{0}You have no loadouts yet — create some on the website!",

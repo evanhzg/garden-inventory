@@ -15,7 +15,17 @@ namespace InventorySimulator;
 
 public partial class InventorySimulator
 {
+    private sealed class LoadoutMenuState
+    {
+        public List<LoadoutInfo> Loadouts = [];
+        public int Index;
+        public bool ButtonHeld;
+    }
 
+    private readonly Dictionary<ulong, LoadoutMenuState> _loadoutMenus = new();
+    private bool _loadoutMenuTickRegistered;
+
+    private const long TabButton = 8589934592;
 
     // ---------- shared select / random ----------
 
@@ -53,7 +63,10 @@ public partial class InventorySimulator
                 }
                 else if (!string.IsNullOrEmpty(response?.Error))
                 {
-                    player.PrintToChat($"{prefix} \x02Error: {response.Error}");
+                    // The website says why — "no inventory", "unauthorized" —
+                    // and a player who is told that can act on it, where
+                    // "could not switch" only sends them to ask an admin.
+                    player.PrintToChat(Localizer["invsim.loadout_error", prefix, response.Error]);
                 }
                 else
                 {
@@ -89,7 +102,7 @@ public partial class InventorySimulator
                 }
                 else if (!string.IsNullOrEmpty(response?.Error))
                 {
-                    player.PrintToChat($"{prefix} \x02Error: {response.Error}");
+                    player.PrintToChat(Localizer["invsim.loadout_error", prefix, response.Error]);
                 }
                 else
                 {
@@ -205,23 +218,177 @@ public partial class InventorySimulator
                     return;
                 }
 
-                var menu = new CounterStrikeSharp.API.Modules.Menu.ChatMenu("Select Loadout");
-                foreach (var loadout in loadouts)
+                EnsureLoadoutMenuTick();
+                _loadoutMenus[steamId] = new LoadoutMenuState
                 {
-                    var label = loadout.Active ? $"{loadout.Name} ✔" : loadout.Name;
-                    menu.AddMenuOption(label, (p, option) => 
-                    {
-                        SelectLoadoutByName(p, loadout.Name);
-                    });
-                }
-                menu.AddMenuOption("Random Loadout", (p, option) => 
-                {
-                    SelectRandomLoadout(p);
-                });
-                
-                CounterStrikeSharp.API.Modules.Menu.MenuManager.OpenChatMenu(player, menu);
+                    Loadouts = loadouts,
+                    Index = Math.Max(0, loadouts.FindIndex(l => l.Active)),
+                };
+                FreezeForMenu(player);
             });
         });
     }
 
+    private void EnsureLoadoutMenuTick()
+    {
+        if (_loadoutMenuTickRegistered)
+            return;
+
+        _loadoutMenuTickRegistered = true;
+        RegisterListener<Listeners.OnTick>(OnLoadoutMenuTick);
+    }
+
+    private void CloseLoadoutMenu(ulong steamId, CCSPlayerController player)
+    {
+        _loadoutMenus.Remove(steamId);
+        UnfreezeFromMenu(player);
+
+        player.PrintToCenterHtml(" ");
+    }
+
+    /// <summary>
+    /// Take the tick listener back out and unfreeze anyone still in the menu.
+    ///
+    /// The listener is the part that matters: it is a delegate the plugin host
+    /// keeps, so a module that unloads without removing it leaves the host
+    /// calling into an assembly that is on its way out.
+    /// </summary>
+    public void UnloadLoadoutMenu()
+    {
+        if (_loadoutMenuTickRegistered)
+        {
+            RemoveListener<Listeners.OnTick>(OnLoadoutMenuTick);
+            _loadoutMenuTickRegistered = false;
+        }
+
+        foreach (var player in Utilities.GetPlayers())
+        {
+            if (player is { IsValid: true } && _loadoutMenus.ContainsKey(player.SteamID))
+            {
+                UnfreezeFromMenu(player);
+            }
+        }
+
+        _loadoutMenus.Clear();
+    }
+
+    private void OnLoadoutMenuTick()
+    {
+        if (_loadoutMenus.Count == 0)
+            return;
+
+        foreach (var player in Utilities.GetPlayers())
+        {
+            if (player == null || !player.IsValid || player.IsBot || player.IsHLTV)
+                continue;
+
+            var steamId = player.SteamID;
+            if (!_loadoutMenus.TryGetValue(steamId, out var state))
+                continue;
+
+            if (!player.PawnIsAlive)
+            {
+                CloseLoadoutMenu(steamId, player);
+                continue;
+            }
+
+            FreezeForMenu(player);
+
+            // Entries: loadouts + Random at the end.
+            var total = state.Loadouts.Count + 1;
+
+            if (player.Buttons == 0)
+            {
+                state.ButtonHeld = false;
+            }
+            else if (player.Buttons == PlayerButtons.Back && !state.ButtonHeld)
+            {
+                state.Index = (state.Index + 1) % total;
+                state.ButtonHeld = true;
+                player.ExecuteClientCommand("play sounds/ui/csgo_ui_contract_type4.vsnd_c");
+            }
+            else if (player.Buttons == PlayerButtons.Forward && !state.ButtonHeld)
+            {
+                state.Index = (state.Index - 1 + total) % total;
+                state.ButtonHeld = true;
+                player.ExecuteClientCommand("play sounds/ui/csgo_ui_contract_type4.vsnd_c");
+            }
+            else if (player.Buttons == PlayerButtons.Moveright && !state.ButtonHeld)
+            {
+                state.ButtonHeld = true;
+                player.ExecuteClientCommand("play sounds/ui/item_sticker_select.vsnd_c");
+                var isRandom = state.Index >= state.Loadouts.Count;
+                var chosenName = isRandom ? null : state.Loadouts[state.Index].Name;
+                CloseLoadoutMenu(steamId, player);
+                if (isRandom)
+                {
+                    SelectRandomLoadout(player);
+                }
+                else
+                {
+                    SelectLoadoutByName(player, chosenName!);
+                }
+
+                continue;
+            }
+            else if ((player.Buttons == PlayerButtons.Moveleft || (long) player.Buttons == TabButton) &&
+                     !state.ButtonHeld)
+            {
+                CloseLoadoutMenu(steamId, player);
+                player.ExecuteClientCommand("play sounds/ui/menu_focus.vsnd_c");
+                continue;
+            }
+
+            RenderLoadoutMenu(player, state);
+        }
+    }
+
+    private void RenderLoadoutMenu(CCSPlayerController player, LoadoutMenuState state)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine($"<font color='#d946ef'>{Localizer["invsim.loadout_menu_title"]}</font><br>");
+
+        for (var i = 0; i < state.Loadouts.Count; i++)
+        {
+            var loadout = state.Loadouts[i];
+            var label = loadout.Active ? $"{loadout.Name} ✔" : loadout.Name;
+            builder.AppendLine(i == state.Index
+                ? $"<font color='orange'>▶ {label} ◀</font><br>"
+                : $"<font color='white'>{label}</font><br>");
+        }
+
+        var randomLabel = Localizer["invsim.loadout_menu_random"];
+        builder.AppendLine(state.Index >= state.Loadouts.Count
+            ? $"<font color='orange'>▶ {randomLabel} ◀</font><br>"
+            : $"<font color='#9A9A9A'>{randomLabel}</font><br>");
+
+        builder.AppendLine($"<br><font color='cyan'>[ W/S ]</font> <font color='lime'>[ D ]</font> " +
+                           $"<font color='orange'>[ A/TAB ]</font>");
+
+        player.PrintToCenterHtml(builder.ToString());
+    }
+
+    // ---------- freeze helpers (same technique as the Garden gun menu) ----------
+
+    private static void FreezeForMenu(CCSPlayerController player)
+    {
+        var pawn = player.PlayerPawn.Value;
+        if (pawn is null || !pawn.IsValid || pawn.MoveType == MoveType_t.MOVETYPE_NONE)
+            return;
+
+        pawn.MoveType = MoveType_t.MOVETYPE_NONE;
+        Schema.SetSchemaValue(pawn.Handle, "CBaseEntity", "m_nActualMoveType", 0);
+        Utilities.SetStateChanged(pawn, "CBaseEntity", "m_MoveType");
+    }
+
+    private static void UnfreezeFromMenu(CCSPlayerController player)
+    {
+        var pawn = player.PlayerPawn.Value;
+        if (pawn is null || !pawn.IsValid || pawn.MoveType == MoveType_t.MOVETYPE_WALK)
+            return;
+
+        pawn.MoveType = MoveType_t.MOVETYPE_WALK;
+        Schema.SetSchemaValue(pawn.Handle, "CBaseEntity", "m_nActualMoveType", 2);
+        Utilities.SetStateChanged(pawn, "CBaseEntity", "m_MoveType");
+    }
 }

@@ -6,6 +6,7 @@
 using System.Collections.Concurrent;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
+using Microsoft.Extensions.Logging;
 
 namespace InventorySimulator;
 
@@ -41,8 +42,17 @@ public static class CCSPlayerControllerExtensions
         self.RefreshInventory();
     }
 
+    /// <summary>
+    /// Fetch this player's inventory from the website and apply it.
+    ///
+    /// async void, because the callers are game callbacks that cannot await —
+    /// which means nothing catches what escapes it. An exception here does not
+    /// fail one player's skins, it ends the process.
+    /// </summary>
     public static async void RefreshInventory(this CCSPlayerController self, bool force = false)
     {
+      try
+      {
         if (!force)
         {
             await self.FetchInventory();
@@ -69,6 +79,11 @@ public static class CCSPlayerControllerExtensions
                 self.HandlePostRefreshInventory(oldInventory);
             }
         });
+      }
+      catch (Exception error)
+      {
+        CSS.Plugin.Logger.LogError("Refreshing an inventory failed: {Message}", error.ToString());
+      }
     }
 
     public static async Task FetchInventory(this CCSPlayerController self, bool force = false)
@@ -313,7 +328,16 @@ public static class CCSPlayerControllerExtensions
         if (controllerState.IsFetching)
             return;
         controllerState.IsFetching = true;
-        var response = await Api.SendSignIn(self.SteamID.ToString());
+        SignInUserResponse? response;
+        try
+        {
+            response = await Api.SendSignIn(self.SteamID.ToString());
+        }
+        catch (Exception error)
+        {
+            CSS.Plugin.Logger.LogError("Signing a player in failed: {Message}", error.ToString());
+            response = null;
+        }
         controllerState.IsFetching = false;
         CSS.NextWorldUpdate(() =>
         {
