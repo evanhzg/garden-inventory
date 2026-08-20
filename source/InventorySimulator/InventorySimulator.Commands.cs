@@ -88,6 +88,46 @@ public partial class InventorySimulator
     }
 
     [ConsoleCommand(
+        "css_invsim_attrtest",
+        "Garden fork: set one econ attribute on the weapon you are holding, to test the native against a game-owned object."
+    )]
+    public void OnAttrTestCommand(CCSPlayerController? player, CommandInfo info)
+    {
+        // The whole point is to call CAttributeList::SetOrAddAttributeValueByName
+        // on an item view the GAME made, rather than one we allocated and ran a
+        // byte-patterned constructor over. Two suspects are left for the crash
+        // and this separates them: if the native is fine here, the native is
+        // fine, and the constructor is what is producing a broken object.
+        //
+        // Run it with invsim_skin_stage 0, which is the configuration where the
+        // server stays up long enough to be holding a weapon.
+        if (player == null || !player.IsValid)
+        {
+            info.ReplyToCommand("attrtest: run this in game, holding a weapon.");
+            return;
+        }
+
+        var weapon = player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value;
+        if (weapon == null || !weapon.IsValid)
+        {
+            info.ReplyToCommand("attrtest: no active weapon.");
+            return;
+        }
+
+        Server.PrintToConsole(
+            "[InventorySimulator] attrtest: setting \"set item texture prefab\" on a game-owned CEconItemView...");
+
+        weapon.AttributeManager.Item.NetworkedDynamicAttributes
+            .SetOrAddAttributeValueByName("set item texture prefab", 1105f);
+        Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_AttributeManager");
+
+        // If this line appears, the native did not kill the server, and the
+        // paint on the weapon in hand should have changed.
+        Server.PrintToConsole("[InventorySimulator] attrtest: SURVIVED — the native is fine on a game object.");
+        info.ReplyToCommand("attrtest: survived. Look at your gun.");
+    }
+
+    [ConsoleCommand(
         "css_invsim_refresh",
         "Garden fork: RCON command to instantly refresh a player's inventory (Usage: css_invsim_refresh <steamid>)"
     )]

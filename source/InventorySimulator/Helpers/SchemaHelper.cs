@@ -15,6 +15,7 @@ namespace InventorySimulator;
 public static class SchemaHelper
 {
     private static bool _loggedAllocation;
+    private static bool _loggedConstruction;
 
     /// <summary>
     /// Allocate a CEconItemView and run the game's constructor over it.
@@ -58,6 +59,32 @@ public static class SchemaHelper
         }
 
         Natives.CEconItemView_Constructor.Invoke(ptr);
+
+        // Did the constructor write anything?
+        //
+        // The buffer went in zeroed, so this is a direct question with a useful
+        // answer either way. A real constructor leaves vtable pointers, sentinel
+        // values and initialised containers behind — hundreds of non-zero bytes.
+        // A byte pattern that has drifted onto some other function may return
+        // without touching the buffer at all, and then every field anything reads
+        // afterwards is a zero we put there ourselves. Nothing else in this
+        // plugin can tell those two apart.
+        if (!_loggedConstruction)
+        {
+            _loggedConstruction = true;
+            var written = 0;
+            for (var i = 0; i < size; i++)
+            {
+                if (Marshal.ReadByte(ptr, i) != 0)
+                    written++;
+            }
+            Server.PrintToConsole(
+                $"[InventorySimulator] CEconItemView ctor wrote {written} of {size} bytes " +
+                (written == 0
+                    ? "— NOTHING. The constructor pattern is not landing on a constructor."
+                    : "(non-zero, so it did something)"));
+        }
+
         if (copyFrom != nint.Zero)
             Natives.CEconItemView_OperatorEquals.Invoke(ptr, copyFrom);
         return new CEconItemView(ptr);
