@@ -212,6 +212,42 @@ public static class ConVars
         0
     );
 
+    /// <summary>
+    /// Log every attribute name before it is handed to the game.
+    ///
+    /// invsim_skin_stage narrowed the crash to ApplyAttributes; this is what
+    /// turns that into a name. The attribute names are built from inventory
+    /// data — "sticker slot 3 wear", "keychain slot 0 seed" — so a slot number
+    /// the schema does not have produces a name that does not resolve, and
+    /// SetOrAddAttributeValueByName is a native being asked to look it up. The
+    /// website already hit the harmless version of this once: charms were filed
+    /// under keychain slot 5 to share a UI picker, "keychain slot 5 id" is not
+    /// an attribute, and charms silently never appeared.
+    ///
+    /// Printed immediately before the call, so the last line in the console is
+    /// the one that killed the server.
+    /// </summary>
+    public static readonly FakeConVar<bool> IsAttributeTraceEnabled = new(
+        "invsim_attr_trace",
+        "Log each econ attribute name to the console just before it is set.",
+        true
+    );
+
+    /// <summary>
+    /// How far into ApplyAttributes to go, for splitting stage 6.
+    ///
+    ///   0  the schema fields only — item id, account id, quality, team
+    ///   1  + clear the existing attribute list
+    ///   2  + set the attributes  [native: CAttributeList::SetOrAddAttributeValueByName]
+    ///
+    /// Only consulted when invsim_skin_stage is 6 or more.
+    /// </summary>
+    public static readonly FakeConVar<int> AttributeStage = new(
+        "invsim_attr_stage",
+        "How far into ApplyAttributes to run (0-2). 2 is full behaviour.",
+        2
+    );
+
     public static void Initialize(BasePlugin plugin)
     {
         plugin.RegisterFakeConVars(typeof(ConVars));

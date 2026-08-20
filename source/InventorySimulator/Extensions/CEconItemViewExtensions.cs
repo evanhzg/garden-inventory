@@ -1,3 +1,4 @@
+using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Memory;
 
@@ -39,10 +40,33 @@ public static class CEconItemViewExtensions
 
         if (item.Nametag != null)
             self.CustomName = item.Nametag;
+
+        // Everything above is a schema write into our own buffer. Everything
+        // below reaches the game, and it is where the server dies — so it is
+        // staged, and it says what it is about to do before doing it.
+        if (ConVars.AttributeStage.Value < 1)
+            return;
+
         var customAttrs = item.GetAttributes();
         var attrs = self.NetworkedDynamicAttributes;
         attrs.Attributes.RemoveAll();
+
+        if (ConVars.AttributeStage.Value < 2)
+            return;
+
+        var trace = ConVars.IsAttributeTraceEnabled.Value;
         foreach (var (attributeName, value) in customAttrs)
+        {
+            // Printed before the call, not after: if this one is the one that
+            // does it, there is no after. The last line in the console names
+            // the attribute that killed the server.
+            if (trace)
+                Server.PrintToConsole($"[InventorySimulator] attr: \"{attributeName}\" = {value}");
+
             attrs.SetOrAddAttributeValueByName(attributeName, value);
+        }
+
+        if (trace)
+            Server.PrintToConsole($"[InventorySimulator] attr: done ({customAttrs.Count} set)");
     }
 }
