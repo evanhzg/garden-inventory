@@ -264,6 +264,9 @@ public static class ConVars
     ///      GiveNamedItem post-hook, using the weapon that call returned.
     ///   2  the same, but after the player has finished spawning, walking
     ///      WeaponServices.MyWeapons the way RegiveWeapons does.
+    ///   3  identity through GiveNamedItem on a detached view, appearance on the
+    ///      live weapon afterwards. Each half goes to the object that can take
+    ///      it.
     ///
     /// 0 segfaults this server, and the bisect says why: the attribute native
     /// is fine — css_invsim_attrtest calls it on a game-owned item view and
@@ -280,13 +283,27 @@ public static class ConVars
     /// waits until the player has spawned and then walks MyWeapons, which is the
     /// traversal RegiveWeapons has always used here, on weapons that are done.
     ///
+    /// <b>Why 3 exists.</b> Every result so far splits along one line: identity
+    /// and appearance want different objects, and no single object takes both.
+    ///
+    ///   SetOrAddAttributeValueByName on a detached view  crashes  (0)
+    ///   the same native on a live weapon                 fine     (2 at 256, attrtest)
+    ///   ItemDefinitionIndex on a live weapon             crashes  (2 at attr_stage 0)
+    ///   the rest of identity on a live weapon            unrenderable (2 at 381)
+    ///
+    /// The first two say appearance belongs on a live weapon. The second two say
+    /// identity does not — it belongs on a view the game has not built anything
+    /// around yet, which is exactly what GiveNamedItem's fourth parameter is
+    /// for. So 3 sends each half where it works: the detached view carries what
+    /// the item IS, the weapon the game then creates carries what it LOOKS LIKE.
+    ///
     /// 0 is kept because it is what upstream does and what worked here until
     /// this week, and a build where it works again should be able to go back.
     /// </summary>
     public static readonly FakeConVar<int> SkinMethod = new(
         "invsim_skin_method",
-        "0 = construct a CEconItemView and pass it to GiveNamedItem (upstream, crashes here); 1 = fill in the game's own in the give post-hook (crashes here); 2 = fill it in after spawn.",
-        2
+        "0 = upstream (crashes here); 1 = fill the game's own in the give post-hook (crashes); 2 = fill it in after spawn (safe but cannot carry identity); 3 = identity on the detached view, appearance on the live weapon.",
+        3
     );
 
     /// <summary>
@@ -322,7 +339,7 @@ public static class ConVars
     public static readonly FakeConVar<int> AttributeFields = new(
         "invsim_attr_fields",
         "Bitmask of what ApplyAttributes may write (1 init, 2 def, 4 itemid, 8 account, 16 quality, 32 team, 64 name, 128 clear, 256 attributes). 511 = everything.",
-        256
+        383
     );
 
     public static void Initialize(BasePlugin plugin)

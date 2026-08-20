@@ -234,7 +234,7 @@ public static class CCSPlayerControllerExtensions
     /// the game made — the same thing css_invsim_attrtest does by hand, and the
     /// only version of this that has been observed not to crash.
     /// </summary>
-    public static void ApplySkinsToCarriedWeapons(this CCSPlayerController self)
+    public static void ApplySkinsToCarriedWeapons(this CCSPlayerController self, int? fieldsOverride = null)
     {
         var inventory = self.GetState().Inventory;
         var pawn = self.PlayerPawn.Value;
@@ -267,7 +267,8 @@ public static class CCSPlayerControllerExtensions
                 item,
                 isKnife ? loadout_slot_t.LOADOUT_SLOT_MELEE : null,
                 self.SteamID,
-                self.TeamNum
+                self.TeamNum,
+                fieldsOverride
             );
             Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_AttributeManager");
         }

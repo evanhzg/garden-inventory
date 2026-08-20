@@ -48,7 +48,7 @@ public class CCSPlayerControllerState(ulong steamId)
     /// It defaults to true, which is the real behaviour.
     /// </summary>
     public nint GetEconItemView(int team, int slot, InventoryItem item, nint copyFrom = 0,
-        bool applyAttributes = true)
+        bool applyAttributes = true, int? fieldsOverride = null)
     {
         var key = (SteamID, team, slot);
         if (_econItemViewManager.TryGetValue(key, out var ptr))
@@ -56,13 +56,13 @@ public class CCSPlayerControllerState(ulong steamId)
             if (applyAttributes)
             {
                 var existingItemView = new CEconItemView(ptr);
-                existingItemView.ApplyAttributes(item, (loadout_slot_t)slot, SteamID, team);
+                existingItemView.ApplyAttributes(item, (loadout_slot_t)slot, SteamID, team, fieldsOverride);
             }
             return ptr;
         }
         var itemView = SchemaHelper.CreateCEconItemView(copyFrom);
         if (applyAttributes)
-            itemView.ApplyAttributes(item, (loadout_slot_t)slot, SteamID, team);
+            itemView.ApplyAttributes(item, (loadout_slot_t)slot, SteamID, team, fieldsOverride);
         _econItemViewManager[key] = itemView.Handle;
         return itemView.Handle;
     }

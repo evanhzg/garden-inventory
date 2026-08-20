@@ -9,19 +9,33 @@ public static class CEconItemViewExtensions
     public static readonly ulong MinimumCustomItemID = 65155030971;
     private static ulong NextItemId = MinimumCustomItemID;
 
+    /// <summary>Bits 1..64: what the item IS. Safe on a detached view, not on a live weapon.</summary>
+    public const int IdentityFields = 0x7F;
+
+    /// <summary>Bits 128, 256: what the item LOOKS LIKE. Safe on a live weapon, not on a detached view.</summary>
+    public const int AppearanceFields = 0x180;
+
+    /// <summary>
+    /// <paramref name="fieldsOverride"/> lets a caller apply half of this to one
+    /// object and half to another. That is not tidiness — see invsim_skin_method
+    /// 3. Identity crashes or breaks a weapon that already exists, and
+    /// appearance crashes on a view that does not, so neither object can take
+    /// both and the split has to be expressible.
+    /// </summary>
     public static void ApplyAttributes(
         this CEconItemView self,
         InventoryItem item,
         loadout_slot_t? slot,
         ulong? steamId,
-        int team = 0
+        int team = 0,
+        int? fieldsOverride = null
     )
     {
         // Every write below is individually switchable, because with all the
         // natives disabled these writes alone still crashed the server. See
         // invsim_attr_fields for what each bit is and why the default leaves
         // the identity fields alone.
-        var fields = ConVars.AttributeFields.Value;
+        var fields = fieldsOverride ?? ConVars.AttributeFields.Value;
         bool On(int bit) => (fields & bit) != 0;
 
         var isMelee = slot == loadout_slot_t.LOADOUT_SLOT_MELEE;

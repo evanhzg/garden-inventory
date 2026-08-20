@@ -93,6 +93,23 @@ public partial class InventorySimulator
         if (item == null || stage < 5)
             return HookResult.Continue;
 
+        if (ConVars.SkinMethod.Value == 3)
+        {
+            // Identity only, on a view the game has not built anything around
+            // yet, handed to GiveNamedItem so the weapon is created from it.
+            // The appearance is put on afterwards, on the live weapon, by
+            // OnPlayerSpawn — see invsim_skin_method for why neither object can
+            // take both halves.
+            hook.SetParam(3, controllerState.GetEconItemView(
+                controller.TeamNum,
+                (int)itemDef.DefaultLoadoutSlot,
+                item,
+                copyFrom: 0,
+                applyAttributes: true,
+                fieldsOverride: ConVars.AttributeFields.Value & CEconItemViewExtensions.IdentityFields));
+            return HookResult.Continue;
+        }
+
         if (ConVars.SkinMethod.Value == 1)
         {
             // Hand the work to the post-hook, which will write into the

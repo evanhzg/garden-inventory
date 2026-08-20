@@ -31,14 +31,23 @@ public partial class InventorySimulator
             // carrying it. A few ticks after spawn rather than during it —
             // painting a weapon mid-creation is what method 1 tried, and the
             // server did not survive it.
-            if (ConVars.SkinMethod.Value == 2 && ConVars.SkinStage.Value >= 5)
+            var method = ConVars.SkinMethod.Value;
+            if ((method == 2 || method == 3) && ConVars.SkinStage.Value >= 5)
             {
                 CSS.RunOnTick(Server.TickCount + 8, () =>
                 {
                     try
                     {
                         if (player.IsValid && player.PawnIsAlive)
-                            player.ApplySkinsToCarriedWeapons();
+                        {
+                            // Method 2 writes everything the mask allows.
+                            // Method 3 writes appearance only — identity went in
+                            // through GiveNamedItem, on a view the game had not
+                            // built a weapon around yet.
+                            player.ApplySkinsToCarriedWeapons(method == 3
+                                ? ConVars.AttributeFields.Value & CEconItemViewExtensions.AppearanceFields
+                                : null);
+                        }
                     }
                     catch (Exception error)
                     {
