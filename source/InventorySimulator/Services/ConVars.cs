@@ -248,6 +248,26 @@ public static class ConVars
         2
     );
 
+    /// <summary>
+    /// Extra bytes to allocate for a CEconItemView beyond what the schema says.
+    ///
+    /// The buffer is sized by CounterStrikeSharp's Schema.GetClassSize and then
+    /// written by a constructor we reach through a byte pattern of our own. Those
+    /// two can disagree — a class that grew in a CS2 update, a stale pattern
+    /// landing on a constructor for something bigger — and if the constructor
+    /// writes past the end, the corruption does not show up until something uses
+    /// the object. Which is exactly the shape of this crash: the constructor
+    /// returns cleanly, and the first attribute set afterwards kills the server.
+    ///
+    /// Live, so over-allocating can be tried without a restart. If a generous
+    /// value makes the crash go away, the size was the problem.
+    /// </summary>
+    public static readonly FakeConVar<int> EconAllocExtra = new(
+        "invsim_econ_alloc_extra",
+        "Extra bytes to allocate per CEconItemView beyond the schema size (crash diagnostic).",
+        0
+    );
+
     public static void Initialize(BasePlugin plugin)
     {
         plugin.RegisterFakeConVars(typeof(ConVars));
