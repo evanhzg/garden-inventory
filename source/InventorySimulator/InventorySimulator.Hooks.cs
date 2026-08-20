@@ -67,7 +67,7 @@ public partial class InventorySimulator
         var itemServices = hook.GetParam<CCSPlayer_ItemServices>(0);
         var designerName = hook.GetParam<string>(1);
         var controller = itemServices.GetController();
-        if (controller?.SteamID == 0 || controller?.InventoryServices == null)
+        if (controller is null || !controller.WantsSkins() || controller.InventoryServices == null)
             return HookResult.Continue;
 
         if (stage < 2)

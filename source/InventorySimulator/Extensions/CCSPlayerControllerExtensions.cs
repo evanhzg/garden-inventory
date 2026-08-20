@@ -17,14 +17,35 @@ public static class CCSPlayerControllerExtensions
         CCSPlayerControllerState
     > _controllerStateManager = [];
 
+    /// <summary>
+    /// The SteamID this player's skins come from.
+    ///
+    /// A real player's own, always. A bot's is 0 and owns nothing, so bots are
+    /// skipped everywhere — which is correct in production and is exactly what
+    /// made this plugin impossible to test without a person in the server. When
+    /// invsim_bot_steamid is set, a bot borrows that player's inventory and goes
+    /// down the identical path.
+    /// </summary>
+    public static ulong EffectiveSteamId(this CCSPlayerController self)
+    {
+        if (!self.IsBot)
+            return self.SteamID;
+
+        var standIn = ConVars.BotSteamId.Value?.Trim() ?? "";
+        return standIn.Length > 0 && ulong.TryParse(standIn, out var id) ? id : self.SteamID;
+    }
+
+    /// <summary>Whether this player should be given skins at all.</summary>
+    public static bool WantsSkins(this CCSPlayerController self) => self.EffectiveSteamId() != 0;
+
     public static CCSPlayerControllerState GetState(this CCSPlayerController self)
     {
-        return _controllerStateManager.GetOrAdd(self.Index, _ => new(self.SteamID));
+        return _controllerStateManager.GetOrAdd(self.Index, _ => new(self.EffectiveSteamId()));
     }
 
     public static void Revalidate(this CCSPlayerController self)
     {
-        if (self.GetState().SteamID != self.SteamID)
+        if (self.GetState().SteamID != self.EffectiveSteamId())
             self.RemoveState();
     }
 
@@ -101,7 +122,7 @@ public static class CCSPlayerControllerExtensions
         if (controllerState.IsFetching)
             return;
         controllerState.IsFetching = true;
-        var response = await Api.FetchEquippedAsync(self.SteamID);
+        var response = await Api.FetchEquippedAsync(self.EffectiveSteamId());
         if (response != null)
         {
             var inventory = new PlayerInventory(response);

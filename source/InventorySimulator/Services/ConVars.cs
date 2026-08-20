@@ -394,6 +394,28 @@ public static class ConVars
         false
     );
 
+    /// <summary>
+    /// A SteamID64 that bots borrow an inventory from. Empty = off.
+    ///
+    /// <b>This is a test harness, and it exists because the alternative was
+    /// costing a person their day.</b> Every skin bug in this plugin needs a
+    /// player who owns skins to spawn and be handed a weapon, and bots are
+    /// skipped everywhere because their SteamID is 0 — so every single
+    /// hypothesis had to be relayed through somebody sitting in the server,
+    /// crashing it, and reading the console back. With this set, a bot fetches
+    /// that player's inventory and goes down the identical code path, so the
+    /// whole loop is bot_add, mp_restartgame, read the console.
+    ///
+    /// Off by default and inert when off: with it empty, every call below
+    /// returns exactly what it returned before this existed. It is deliberately
+    /// a string rather than a number so that "unset" is unambiguous.
+    /// </summary>
+    public static readonly FakeConVar<string> BotSteamId = new(
+        "invsim_bot_steamid",
+        "TEST ONLY: SteamID64 whose inventory bots borrow, so skins can be exercised without a human. Empty = off.",
+        ""
+    );
+
     public static void Initialize(BasePlugin plugin)
     {
         plugin.RegisterFakeConVars(typeof(ConVars));

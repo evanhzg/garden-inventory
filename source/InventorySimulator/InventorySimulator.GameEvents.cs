@@ -9,7 +9,7 @@ public partial class InventorySimulator
     public HookResult OnPlayerConnect(EventPlayerConnect @event, GameEventInfo _)
     {
         var player = @event.Userid;
-        if (player != null && !player.IsBot)
+        if (player != null && player.WantsSkins())
             player.HandleConnect();
         return HookResult.Continue;
     }
@@ -17,7 +17,7 @@ public partial class InventorySimulator
     public HookResult OnPlayerConnectFull(EventPlayerConnectFull @event, GameEventInfo _)
     {
         var player = @event.Userid;
-        if (player != null && !player.IsBot)
+        if (player != null && player.WantsSkins())
             player.HandleConnect();
         return HookResult.Continue;
     }
@@ -25,7 +25,7 @@ public partial class InventorySimulator
     public HookResult OnPlayerSpawn(EventPlayerSpawn @event, GameEventInfo _)
     {
         var player = @event.Userid;
-        if (player != null && !player.IsBot && player.IsValid)
+        if (player != null && player.IsValid && player.WantsSkins())
         {
             // Method 2: paint what the player is carrying, once they are
             // carrying it. A few ticks after spawn rather than during it —
