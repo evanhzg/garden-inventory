@@ -92,13 +92,18 @@ public static class SchemaHelper
                 $"[InventorySimulator] CEconItemView: schema size {schemaSize}, allocating {size} (extra {extra})");
         }
 
+        var loud = ConVars.AttributeTrace.Value >= 2;
+        if (loud) Server.PrintToConsole($"[InventorySimulator] view: allocating {size}");
+
         var ptr = Marshal.AllocHGlobal(size);
         unsafe
         {
             NativeMemory.Clear((void*) ptr, (nuint) size);
         }
 
+        if (loud) Server.PrintToConsole($"[InventorySimulator] view: constructing at 0x{ptr:x}");
         Natives.CEconItemView_Constructor.Invoke(ptr);
+        if (loud) Server.PrintToConsole("[InventorySimulator] view: constructed");
 
         // Did the constructor write anything?
         //
@@ -126,7 +131,13 @@ public static class SchemaHelper
         }
 
         if (copyFrom != nint.Zero)
+        {
+            if (loud) Server.PrintToConsole($"[InventorySimulator] view: operator= from 0x{copyFrom:x}");
             Natives.CEconItemView_OperatorEquals.Invoke(ptr, copyFrom);
+            if (loud) Server.PrintToConsole("[InventorySimulator] view: copied");
+        }
+
+        if (loud) Server.PrintToConsole("[InventorySimulator] view: ready");
         return new CEconItemView(ptr);
     }
 

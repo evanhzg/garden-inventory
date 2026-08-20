@@ -67,7 +67,20 @@ public partial class InventorySimulator
                 });
             }
 
-            var inventory = player.GetState().Inventory;
+            // Fetch on spawn if nothing has been fetched yet.
+            //
+            // HandleConnect normally does this, off player_connect_full — which
+            // bots do not fire, so a bot borrowing an inventory under
+            // invsim_bot_steamid never had one. It is worth doing for real
+            // players too: somebody whose fetch failed on connect gets another
+            // chance instead of playing the map unskinned. FetchInventory is
+            // idempotent — it returns early when an inventory is already there
+            // or a fetch is already running — so this cannot stampede.
+            var state = player.GetState();
+            if (state.Inventory == null && !state.IsFetching)
+                player.RefreshInventory();
+
+            var inventory = state.Inventory;
             if (inventory != null && inventory.MusicKit != null && inventory.MusicKit.Def.HasValue)
             {
                 if (player.InventoryServices != null)

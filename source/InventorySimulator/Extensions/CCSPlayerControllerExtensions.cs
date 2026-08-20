@@ -295,7 +295,11 @@ public static class CCSPlayerControllerExtensions
                 self.TeamNum,
                 fieldsOverride
             );
-            Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_AttributeManager");
+            // CEconEntity, not CBasePlayerWeapon: that is the class that declares
+        // m_AttributeManager. Naming the derived class made CounterStrikeSharp
+        // warn "is not networked" and mark nothing, so every attribute written
+        // to a live weapon was invisible to every client.
+        Utilities.SetStateChanged(weapon, "CEconEntity", "m_AttributeManager");
         }
     }
 
@@ -524,7 +528,11 @@ public static class CCSPlayerControllerExtensions
             "kill eater",
             statTrak
         );
-        Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_AttributeManager");
+        // CEconEntity, not CBasePlayerWeapon: that is the class that declares
+        // m_AttributeManager. Naming the derived class made CounterStrikeSharp
+        // warn "is not networked" and mark nothing, so every attribute written
+        // to a live weapon was invisible to every client.
+        Utilities.SetStateChanged(weapon, "CEconEntity", "m_AttributeManager");
         Api.SendStatTrakIncrement(self.SteamID, item.Uid.Value);
     }
 

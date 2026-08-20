@@ -119,7 +119,11 @@ public partial class InventorySimulator
 
         weapon.AttributeManager.Item.NetworkedDynamicAttributes
             .SetOrAddAttributeValueByName("set item texture prefab", 1105f);
-        Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_AttributeManager");
+        // CEconEntity, not CBasePlayerWeapon: that is the class that declares
+        // m_AttributeManager. Naming the derived class made CounterStrikeSharp
+        // warn "is not networked" and mark nothing, so every attribute written
+        // to a live weapon was invisible to every client.
+        Utilities.SetStateChanged(weapon, "CEconEntity", "m_AttributeManager");
 
         // If this line appears, the native did not kill the server, and the
         // paint on the weapon in hand should have changed.
