@@ -93,6 +93,20 @@ public partial class InventorySimulator
         if (item == null || stage < 5)
             return HookResult.Continue;
 
+        // One line naming what is about to be applied to what, because "my skins
+        // look wrong" is not a report anybody can act on and this turns it into
+        // one. Level 2 adds the per-attribute lines underneath.
+        if (ConVars.AttributeTrace.Value >= 1)
+        {
+            var how = ConVars.SkinMethod.Value == 4
+                ? (SchemaHelper.TemplateItemView != nint.Zero ? "m4" : "m4->m3 (no template yet)")
+                : "m" + ConVars.SkinMethod.Value;
+            Server.PrintToConsole(
+                $"[InventorySimulator] give {designerName} def={itemDef.DefIndex} slot={itemDef.DefaultLoadoutSlot} " +
+                $"paint={item.Paint} seed={item.Seed} wear={item.WearOverride ?? item.Wear} " +
+                $"st={item.Stattrak} stickers={item.Stickers?.Count ?? 0} charms={item.Keychains?.Count ?? 0} via={how}");
+        }
+
         if (ConVars.SkinMethod.Value == 4 && SchemaHelper.TemplateItemView != nint.Zero)
         {
             // Everything, on a view copied from one the game made, handed to
@@ -183,6 +197,21 @@ public partial class InventorySimulator
         var pending = _pendingSkin;
         _pendingSkin = null;
 
+        // Second source for the template, for a server running with the loadout
+        // hook off. Reading the item view's handle is not writing to it — this
+        // is the hook that crashed when it wrote.
+        try
+        {
+            var made = hook.GetReturn<CBasePlayerWeapon>();
+            if (made is { IsValid: true })
+                SchemaHelper.EnsureTemplate(made.AttributeManager.Item.Handle);
+        }
+        catch
+        {
+            // A template is an optimisation for the first weapon of a map, not
+            // a requirement. Never worth an exception here.
+        }
+
         if (pending is null || ConVars.SkinMethod.Value != 1 || ConVars.SkinStage.Value < 5)
             return HookResult.Continue;
 
@@ -216,6 +245,18 @@ public partial class InventorySimulator
     /// </summary>
     public HookResult GetItemInLoadout(DynamicHook hook)
     {
+        // Take a template before anything else, and before the stage gate.
+        //
+        // This is the earliest game-made CEconItemView available: the game reads
+        // a player's loadout when they pick a team, well before it gives them a
+        // weapon. Method 4 needs a template to copy, and without one here it
+        // falls back to identity-without-paint for the first weapons of a
+        // spawn — which is "the weapon has the skin's name but the default
+        // finish". Reading the return value costs nothing and cannot fail.
+        var returned = hook.GetReturn<nint>();
+        if (returned != nint.Zero)
+            SchemaHelper.EnsureTemplate(returned);
+
         var stage = ConVars.LoadoutStage.Value;
         if (stage < 1)
             return HookResult.Continue;

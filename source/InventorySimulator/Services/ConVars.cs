@@ -227,10 +227,17 @@ public static class ConVars
     /// Printed immediately before the call, so the last line in the console is
     /// the one that killed the server.
     /// </summary>
-    public static readonly FakeConVar<bool> IsAttributeTraceEnabled = new(
+    /// <summary>
+    /// 0 off, 1 one line per weapon, 2 also one line per attribute.
+    ///
+    /// 1 is the useful level: what skin, seed, wear and placement went onto
+    /// which weapon, and by which method. 2 was what found the crash and is
+    /// three lines per weapon per spawn, so it is not somewhere to leave things.
+    /// </summary>
+    public static readonly FakeConVar<int> AttributeTrace = new(
         "invsim_attr_trace",
-        "Log each econ attribute name to the console just before it is set.",
-        true
+        "Console logging: 0 off, 1 a line per weapon, 2 a line per attribute.",
+        0
     );
 
 

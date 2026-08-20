@@ -84,7 +84,7 @@ public static class CEconItemViewExtensions
         if (On(128))
             attrs.Attributes.RemoveAll();
 
-        var trace = ConVars.IsAttributeTraceEnabled.Value;
+        var trace = ConVars.AttributeTrace.Value >= 2;
         foreach (var (attributeName, value) in customAttrs)
         {
             // Printed before the call, not after: if this one is the one that
