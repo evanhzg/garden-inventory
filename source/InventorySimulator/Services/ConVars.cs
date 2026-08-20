@@ -175,16 +175,22 @@ public static class ConVars
     ///   2  + GetItemSchema()                       [native: GetItemSchema]
     ///   3  + GetItemDefinitionByName()             [native: CEconItemSchema::…]
     ///   4  + read the item def and match the loadout slot (managed only)
-    ///   5  + build the CEconItemView and set it    [natives: ctor, operator=,
-    ///                                               CAttributeList::SetOrAdd…]
+    ///   5  + allocate the CEconItemView and run its constructor
+    ///                                              [native: CEconItemView ctor,
+    ///                                               sized by Schema.GetClassSize]
+    ///   6  + fill the view in                      [native: CAttributeList::
+    ///                                               SetOrAddAttributeValueByName]
+    ///   7  + hand it to the game                   [hook.SetParam(3, …)]
     ///
-    /// 5 is the plugin's real behaviour. Anything less means weapons come out
+    /// 7 is the plugin's real behaviour. Anything less means weapons come out
     /// unskinned, which is the point: find the stage that kills it, and the
-    /// answer is the native that stage added.
+    /// answer is the native that stage added. 5, 6 and 7 were a single stage
+    /// until it turned out to be the only one that crashes, so it was split
+    /// along the three natives inside it.
     /// </summary>
     public static readonly FakeConVar<int> SkinStage = new(
         "invsim_skin_stage",
-        "How far into the GiveNamedItem hook to run (0-5). 5 is full skin application; lower stages bisect the crash.",
+        "How far into the GiveNamedItem hook to run (0-7). 7 is full skin application; lower stages bisect the crash.",
         0
     );
 

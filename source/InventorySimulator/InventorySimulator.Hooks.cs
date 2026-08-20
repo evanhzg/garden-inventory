@@ -92,15 +92,21 @@ public partial class InventorySimulator
         if (item == null || stage < 5)
             return HookResult.Continue;
 
-        // Natives: CEconItemView ctor, operator=, CAttributeList::SetOrAdd…
-        hook.SetParam(
-            3,
-            controllerState.GetEconItemView(
-                controller.TeamNum,
-                (int)itemDef.DefaultLoadoutSlot,
-                item
-            )
+        // Stage 5 allocates the view and runs its constructor; 6 fills it in; 7
+        // hands it to the game. Three different natives, so three stages — this
+        // was one stage until it turned out to be the only one that crashes.
+        var view = controllerState.GetEconItemView(
+            controller.TeamNum,
+            (int)itemDef.DefaultLoadoutSlot,
+            item,
+            copyFrom: 0,
+            applyAttributes: stage >= 6
         );
+
+        if (stage < 7)
+            return HookResult.Continue;
+
+        hook.SetParam(3, view);
         return HookResult.Continue;
     }
 

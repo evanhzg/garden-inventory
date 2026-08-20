@@ -38,17 +38,31 @@ public class CCSPlayerControllerState(ulong steamId)
         UseCmdTimer = null;
     }
 
-    public nint GetEconItemView(int team, int slot, InventoryItem item, nint copyFrom = 0)
+    /// <summary>
+    /// The player's econ item view for one slot, built on first use and reused after.
+    ///
+    /// <paramref name="applyAttributes"/> exists to bisect a crash: constructing
+    /// the view and filling it in reach different natives — the CEconItemView
+    /// constructor for the first, CAttributeList::SetOrAddAttributeValueByName
+    /// for the second — and the caller needs to be able to stop between them.
+    /// It defaults to true, which is the real behaviour.
+    /// </summary>
+    public nint GetEconItemView(int team, int slot, InventoryItem item, nint copyFrom = 0,
+        bool applyAttributes = true)
     {
         var key = (SteamID, team, slot);
         if (_econItemViewManager.TryGetValue(key, out var ptr))
         {
-            var existingItemView = new CEconItemView(ptr);
-            existingItemView.ApplyAttributes(item, (loadout_slot_t)slot, SteamID, team);
+            if (applyAttributes)
+            {
+                var existingItemView = new CEconItemView(ptr);
+                existingItemView.ApplyAttributes(item, (loadout_slot_t)slot, SteamID, team);
+            }
             return ptr;
         }
         var itemView = SchemaHelper.CreateCEconItemView(copyFrom);
-        itemView.ApplyAttributes(item, (loadout_slot_t)slot, SteamID, team);
+        if (applyAttributes)
+            itemView.ApplyAttributes(item, (loadout_slot_t)slot, SteamID, team);
         _econItemViewManager[key] = itemView.Handle;
         return itemView.Handle;
     }
