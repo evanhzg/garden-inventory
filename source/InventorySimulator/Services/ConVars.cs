@@ -118,6 +118,48 @@ public static class ConVars
         0
     );
 
+    /// <summary>
+    /// Whether to hook CCSPlayerInventory::GetItemInLoadout.
+    ///
+    /// <b>Off by default, because it was crashing the server.</b> On 19 and 20
+    /// August the game segfaulted the moment a player picked a team — a
+    /// spectator with no weapons, so nothing to do with giving items — and
+    /// removing every hook in this plugin was what stopped it. This is the hook
+    /// that fires on precisely that event: the game reads a player's loadout,
+    /// and the post-hook walks three hardcoded offsets into raw memory
+    /// (m_pSOCache, then m_Owner, then a PtrToStructure) before it has done
+    /// anything else. If one of those is wrong for the current build, that is a
+    /// segfault with no managed exception, which is exactly the signature.
+    ///
+    /// The offsets and the signature both match upstream, so upstream is stale
+    /// too and there is nothing to copy. Until somebody dumps the real ones,
+    /// this is the switch that keeps the server up.
+    ///
+    /// What it costs: weapon paints still work, because those go on through the
+    /// GiveNamedItem hook. Knives, gloves and agents come from the loadout read
+    /// and will not.
+    /// </summary>
+    public static readonly FakeConVar<bool> IsGetItemInLoadoutHooked = new(
+        "invsim_hook_getiteminloadout",
+        "Hook CCSPlayerInventory::GetItemInLoadout (knives/gloves/agents). Suspected crash source — see the plugin notes.",
+        false
+    );
+
+    /// <summary>
+    /// Whether to hook CCSPlayerController::ProcessUsercmds.
+    ///
+    /// The other signature of ours that gets a detour, and the second suspect if
+    /// turning the one above off is not enough. Its body returns immediately
+    /// unless invsim_spray_on_use is set — but a detour installed on the wrong
+    /// address is dangerous whether or not the body does anything, and this one
+    /// is called for every player every tick.
+    /// </summary>
+    public static readonly FakeConVar<bool> IsProcessUsercmdsHooked = new(
+        "invsim_hook_processusercmds",
+        "Hook CCSPlayerController::ProcessUsercmds (spray-on-use). Turn off to rule it out as a crash source.",
+        true
+    );
+
     public static void Initialize(BasePlugin plugin)
     {
         plugin.RegisterFakeConVars(typeof(ConVars));

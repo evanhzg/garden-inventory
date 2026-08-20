@@ -28,9 +28,29 @@ public partial class InventorySimulator : BasePlugin
         RegisterEventHandler<EventPlayerDeath>(OnPlayerDeathPre);
         RegisterEventHandler<EventRoundMvp>(OnRoundMvpPre);
         RegisterEventHandler<EventPlayerDisconnect>(OnPlayerDisconnect, HookMode.Post);
-        Natives.CCSPlayerController_ProcessUsercmds.Hook(OnProcessUsercmds, HookMode.Post);
+        // The two hooks below that use our own byte signatures are switchable,
+        // because one of them segfaults this server on team selection and which
+        // one has not been proven yet. GiveNamedItemFunc is not: it comes from
+        // CounterStrikeSharp's gamedata rather than ours, and it is what puts
+        // paint on a weapon, so losing it means losing skins entirely.
+        if (ConVars.IsProcessUsercmdsHooked.Value)
+        {
+            Natives.CCSPlayerController_ProcessUsercmds.Hook(OnProcessUsercmds, HookMode.Post);
+            _processUsercmdsHooked = true;
+        }
+
         VirtualFunctions.GiveNamedItemFunc.Hook(OnGiveNamedItemPre, HookMode.Pre);
-        Natives.CCSPlayerInventory_GetItemInLoadout.Hook(GetItemInLoadout, HookMode.Post);
+
+        if (ConVars.IsGetItemInLoadoutHooked.Value)
+        {
+            Natives.CCSPlayerInventory_GetItemInLoadout.Hook(GetItemInLoadout, HookMode.Post);
+            _getItemInLoadoutHooked = true;
+        }
+
+        Server.PrintToConsole(
+            "[InventorySimulator] hooks: GiveNamedItem=on" +
+            $" ProcessUsercmds={(_processUsercmdsHooked ? "on" : "OFF")}" +
+            $" GetItemInLoadout={(_getItemInLoadoutHooked ? "on" : "OFF")}");
         ConVars.File.ValueChanged += OnFileChanged;
         ConVars.IsRequireInventory.ValueChanged += OnIsRequireInventoryChanged;
         OnFileChanged(null, ConVars.File.Value);
@@ -47,6 +67,11 @@ public partial class InventorySimulator : BasePlugin
 
     /// <summary>Whether the ActivatePlayer hook is on, which the convar decides.</summary>
     private bool _activateHooked;
+
+    /// <summary>Which of the switchable hooks actually went in, so Unload matches.</summary>
+    private bool _processUsercmdsHooked;
+
+    private bool _getItemInLoadoutHooked;
 
     /// <summary>
     /// Guarded on the current state rather than acting on every raise: a convar
@@ -100,9 +125,19 @@ public partial class InventorySimulator : BasePlugin
             _activateHooked = false;
         }
 
-        Natives.CCSPlayerInventory_GetItemInLoadout.Unhook(GetItemInLoadout, HookMode.Post);
+        if (_getItemInLoadoutHooked)
+        {
+            Natives.CCSPlayerInventory_GetItemInLoadout.Unhook(GetItemInLoadout, HookMode.Post);
+            _getItemInLoadoutHooked = false;
+        }
+
         VirtualFunctions.GiveNamedItemFunc.Unhook(OnGiveNamedItemPre, HookMode.Pre);
-        Natives.CCSPlayerController_ProcessUsercmds.Unhook(OnProcessUsercmds, HookMode.Post);
+
+        if (_processUsercmdsHooked)
+        {
+            Natives.CCSPlayerController_ProcessUsercmds.Unhook(OnProcessUsercmds, HookMode.Post);
+            _processUsercmdsHooked = false;
+        }
 
         RemoveListener<Listeners.OnEntityCreated>(OnEntityCreated);
         RemoveListener<Listeners.OnEntityDeleted>(OnEntityDeleted);
