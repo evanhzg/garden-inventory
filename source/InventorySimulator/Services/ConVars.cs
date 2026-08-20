@@ -233,20 +233,6 @@ public static class ConVars
         true
     );
 
-    /// <summary>
-    /// How far into ApplyAttributes to go, for splitting stage 6.
-    ///
-    ///   0  the schema fields only — item id, account id, quality, team
-    ///   1  + clear the existing attribute list
-    ///   2  + set the attributes  [native: CAttributeList::SetOrAddAttributeValueByName]
-    ///
-    /// Only consulted when invsim_skin_stage is 6 or more.
-    /// </summary>
-    public static readonly FakeConVar<int> AttributeStage = new(
-        "invsim_attr_stage",
-        "How far into ApplyAttributes to run (0-2). 2 is full behaviour.",
-        2
-    );
 
     /// <summary>
     /// Extra bytes to allocate for a CEconItemView beyond what the schema says.
@@ -301,6 +287,42 @@ public static class ConVars
         "invsim_skin_method",
         "0 = construct a CEconItemView and pass it to GiveNamedItem (upstream, crashes here); 1 = fill in the game's own in the give post-hook (crashes here); 2 = fill it in after spawn.",
         2
+    );
+
+    /// <summary>
+    /// Which fields ApplyAttributes is allowed to write. A bitmask, and live.
+    ///
+    /// <b>Why a mask and not a stage.</b> The stage knob split ApplyAttributes
+    /// at the point where it starts calling natives, on the assumption that the
+    /// natives were the danger. They are not: with every native switched off —
+    /// no RemoveAll, no SetOrAddAttributeValueByName — writing only the plain
+    /// schema fields still took the server down. So the seam is somewhere in
+    /// those writes, and they need to be individually switchable rather than
+    /// all-or-nothing.
+    ///
+    ///     1  Initialized          32  m_iInventory + m_iTeamNumber
+    ///     2  ItemDefinitionIndex  64  CustomName
+    ///     4  ItemID + low + high 128  clear the attribute list first
+    ///     8  AccountID           256  the attributes themselves
+    ///    16  EntityQuality
+    ///
+    /// 511 is everything, which is what the donor does and what crashes here.
+    ///
+    /// The default is 256: set the attributes, touch no identity field. That is
+    /// a hypothesis with evidence behind it. css_invsim_attrtest sets one
+    /// attribute on a live weapon and survives; IncrementWeaponStatTrak has set
+    /// "kill eater" on live weapons here for months and survives. What neither
+    /// does is rewrite what the item *is* after the game has built an entity
+    /// around it — and ItemDefinitionIndex in particular tells the game which
+    /// item definition this is, so changing it under a weapon that already
+    /// exists leaves the entity and its econ item disagreeing about what they
+    /// are. Upstream gets away with setting it because upstream sets it on a
+    /// detached view *before* the weapon is built from it.
+    /// </summary>
+    public static readonly FakeConVar<int> AttributeFields = new(
+        "invsim_attr_fields",
+        "Bitmask of what ApplyAttributes may write (1 init, 2 def, 4 itemid, 8 account, 16 quality, 32 team, 64 name, 128 clear, 256 attributes). 511 = everything.",
+        256
     );
 
     public static void Initialize(BasePlugin plugin)

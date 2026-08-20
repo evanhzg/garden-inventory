@@ -17,49 +17,64 @@ public static class CEconItemViewExtensions
         int team = 0
     )
     {
+        // Every write below is individually switchable, because with all the
+        // natives disabled these writes alone still crashed the server. See
+        // invsim_attr_fields for what each bit is and why the default leaves
+        // the identity fields alone.
+        var fields = ConVars.AttributeFields.Value;
+        bool On(int bit) => (fields & bit) != 0;
+
         var isMelee = slot == loadout_slot_t.LOADOUT_SLOT_MELEE;
-        self.Initialized = true;
-        if (item.Def != null)
+
+        if (On(1))
+            self.Initialized = true;
+
+        // Bit 2. The most suspect of the lot on a weapon that already exists:
+        // this is the field that says which item definition the view describes,
+        // and an entity built around a different one will not agree with it.
+        if (On(2) && item.Def != null)
             self.ItemDefinitionIndex = item.Def.Value;
-        var itemId = NextItemId++;
-        self.ItemID = itemId;
-        self.ItemIDLow = (uint)(itemId & 0xFFFFFFFF);
-        self.ItemIDHigh = (uint)(itemId >> 32);
-        if (steamId != null)
+
+        if (On(4))
+        {
+            var itemId = NextItemId++;
+            self.ItemID = itemId;
+            self.ItemIDLow = (uint)(itemId & 0xFFFFFFFF);
+            self.ItemIDHigh = (uint)(itemId >> 32);
+        }
+
+        if (On(8) && steamId != null)
             self.AccountID = new CSteamID(steamId.Value).GetAccountID().m_AccountID;
-        if (isMelee)
-            self.EntityQuality = 3;
-        else
-            self.EntityQuality = item.Stattrak >= 0 ? 9 : 4;
-            
-        if (team > 0)
+
+        if (On(16))
+            self.EntityQuality = isMelee ? 3 : (item.Stattrak >= 0 ? 9 : 4);
+
+        if (On(32) && team > 0)
         {
             Schema.SetSchemaValue(self.Handle, "CEconItemView", "m_iInventory", (uint)team);
             Schema.SetSchemaValue(self.Handle, "CEconItemView", "m_iTeamNumber", (uint)team);
         }
 
-        if (item.Nametag != null)
+        if (On(64) && item.Nametag != null)
             self.CustomName = item.Nametag;
 
-        // Everything above is a schema write into our own buffer. Everything
-        // below reaches the game, and it is where the server dies — so it is
-        // staged, and it says what it is about to do before doing it.
-        if (ConVars.AttributeStage.Value < 1)
+        if (!On(256))
             return;
 
         var customAttrs = item.GetAttributes();
         var attrs = self.NetworkedDynamicAttributes;
-        attrs.Attributes.RemoveAll();
 
-        if (ConVars.AttributeStage.Value < 2)
-            return;
+        // Bit 128. Upstream clears before setting; SetOrAddAttributeValueByName
+        // overwrites by name on its own, so this is tidiness rather than a
+        // requirement, and tidiness is not worth a crash.
+        if (On(128))
+            attrs.Attributes.RemoveAll();
 
         var trace = ConVars.IsAttributeTraceEnabled.Value;
         foreach (var (attributeName, value) in customAttrs)
         {
             // Printed before the call, not after: if this one is the one that
-            // does it, there is no after. The last line in the console names
-            // the attribute that killed the server.
+            // does it, there is no after.
             if (trace)
                 Server.PrintToConsole($"[InventorySimulator] attr: \"{attributeName}\" = {value}");
 
