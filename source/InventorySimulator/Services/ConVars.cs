@@ -160,6 +160,52 @@ public static class ConVars
         true
     );
 
+    /// <summary>
+    /// How far into the GiveNamedItem hook body to go. 0 = not at all.
+    ///
+    /// <b>This is a bisect knob, and it is live.</b> The plugin segfaults the
+    /// server when a player picks a team, and the hook body reaches five
+    /// separate byte-pattern natives before it is done — any one of which, if
+    /// its signature has gone stale, is a crash with no managed exception. A
+    /// convar changes at runtime, so walking these stages costs a team change
+    /// each rather than a server restart each:
+    ///
+    ///   0  return immediately (is the detour itself safe?)
+    ///   1  + GetController and the InventoryServices check (schema only)
+    ///   2  + GetItemSchema()                       [native: GetItemSchema]
+    ///   3  + GetItemDefinitionByName()             [native: CEconItemSchema::…]
+    ///   4  + read the item def and match the loadout slot (managed only)
+    ///   5  + build the CEconItemView and set it    [natives: ctor, operator=,
+    ///                                               CAttributeList::SetOrAdd…]
+    ///
+    /// 5 is the plugin's real behaviour. Anything less means weapons come out
+    /// unskinned, which is the point: find the stage that kills it, and the
+    /// answer is the native that stage added.
+    /// </summary>
+    public static readonly FakeConVar<int> SkinStage = new(
+        "invsim_skin_stage",
+        "How far into the GiveNamedItem hook to run (0-5). 5 is full skin application; lower stages bisect the crash.",
+        0
+    );
+
+    /// <summary>
+    /// The same, for the GetItemInLoadout hook — knives, gloves and agents.
+    ///
+    ///   0  return immediately
+    ///   1  + CCSPlayerInventory.IsValid          [reads m_pSOCache at +104]
+    ///   2  + SOCache.Owner.SteamID and the player lookup
+    ///                                            [reads m_Owner at +40, PtrToStructure]
+    ///   3  + read the item definition index and match the loadout slot
+    ///   4  + build the CEconItemView and return it
+    ///
+    /// Only reached at all when invsim_hook_getiteminloadout is on.
+    /// </summary>
+    public static readonly FakeConVar<int> LoadoutStage = new(
+        "invsim_loadout_stage",
+        "How far into the GetItemInLoadout hook to run (0-4). 4 is full behaviour; lower stages bisect the crash.",
+        0
+    );
+
     public static void Initialize(BasePlugin plugin)
     {
         plugin.RegisterFakeConVars(typeof(ConVars));

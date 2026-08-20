@@ -50,7 +50,10 @@ public partial class InventorySimulator : BasePlugin
         Server.PrintToConsole(
             "[InventorySimulator] hooks: GiveNamedItem=on" +
             $" ProcessUsercmds={(_processUsercmdsHooked ? "on" : "OFF")}" +
-            $" GetItemInLoadout={(_getItemInLoadoutHooked ? "on" : "OFF")}");
+            $" GetItemInLoadout={(_getItemInLoadoutHooked ? "on" : "OFF")}" +
+            $" | invsim_skin_stage={ConVars.SkinStage.Value}" +
+            $" invsim_loadout_stage={ConVars.LoadoutStage.Value}" +
+            " (0 = hook installed but inert; see the convar help)");
         ConVars.File.ValueChanged += OnFileChanged;
         ConVars.IsRequireInventory.ValueChanged += OnIsRequireInventoryChanged;
         OnFileChanged(null, ConVars.File.Value);
