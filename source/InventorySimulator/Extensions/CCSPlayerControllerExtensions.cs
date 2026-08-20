@@ -221,6 +221,58 @@ public static class CCSPlayerControllerExtensions
         });
     }
 
+    /// <summary>
+    /// Paint every weapon this player is already carrying.
+    ///
+    /// The traversal is RegiveWeapons', deliberately: MyWeapons, filtered to
+    /// real weapons in a gear slot, reading the definition index off the
+    /// weapon's own CEconItemView. That walk has run on this server for months
+    /// without incident, which is more than can be said for any other way of
+    /// getting hold of a weapon that has been tried this morning.
+    ///
+    /// Nothing here allocates or constructs an item view. It writes into the one
+    /// the game made — the same thing css_invsim_attrtest does by hand, and the
+    /// only version of this that has been observed not to crash.
+    /// </summary>
+    public static void ApplySkinsToCarriedWeapons(this CCSPlayerController self)
+    {
+        var inventory = self.GetState().Inventory;
+        var pawn = self.PlayerPawn.Value;
+        var weaponServices = pawn?.WeaponServices?.As<CCSPlayer_WeaponServices>();
+        if (inventory == null || pawn == null || weaponServices == null)
+            return;
+
+        var isFallbackTeam = ConVars.IsFallbackTeam.Value;
+        foreach (var handle in weaponServices.MyWeapons)
+        {
+            var weapon = handle.Value?.As<CCSWeaponBase>();
+            if (weapon == null || !weapon.IsValid || weapon.DesignerName.Contains("weapon_") != true)
+                continue;
+
+            var data = weapon.VData?.As<CCSWeaponBaseVData>();
+            if (data == null)
+                continue;
+
+            var isKnife = data.GearSlot is gear_slot_t.GEAR_SLOT_KNIFE;
+            if (!isKnife && data.GearSlot is not (gear_slot_t.GEAR_SLOT_RIFLE or gear_slot_t.GEAR_SLOT_PISTOL))
+                continue;
+
+            var item = isKnife
+                ? inventory.GetKnife(self.TeamNum, isFallbackTeam)
+                : inventory.GetWeapon(self.TeamNum, weapon.AttributeManager.Item.ItemDefinitionIndex, isFallbackTeam);
+            if (item == null)
+                continue;
+
+            weapon.AttributeManager.Item.ApplyAttributes(
+                item,
+                isKnife ? loadout_slot_t.LOADOUT_SLOT_MELEE : null,
+                self.SteamID,
+                self.TeamNum
+            );
+            Utilities.SetStateChanged(weapon, "CBasePlayerWeapon", "m_AttributeManager");
+        }
+    }
+
     public static void RegiveWeapons(
         this CCSPlayerController self,
         PlayerInventory inventory,

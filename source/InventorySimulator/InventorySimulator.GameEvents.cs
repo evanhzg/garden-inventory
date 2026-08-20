@@ -1,4 +1,6 @@
+using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
+using Microsoft.Extensions.Logging;
 
 namespace InventorySimulator;
 
@@ -25,6 +27,26 @@ public partial class InventorySimulator
         var player = @event.Userid;
         if (player != null && !player.IsBot && player.IsValid)
         {
+            // Method 2: paint what the player is carrying, once they are
+            // carrying it. A few ticks after spawn rather than during it —
+            // painting a weapon mid-creation is what method 1 tried, and the
+            // server did not survive it.
+            if (ConVars.SkinMethod.Value == 2 && ConVars.SkinStage.Value >= 5)
+            {
+                CSS.RunOnTick(Server.TickCount + 8, () =>
+                {
+                    try
+                    {
+                        if (player.IsValid && player.PawnIsAlive)
+                            player.ApplySkinsToCarriedWeapons();
+                    }
+                    catch (Exception error)
+                    {
+                        CSS.Plugin.Logger.LogError("Applying skins on spawn failed: {Message}", error.ToString());
+                    }
+                });
+            }
+
             var inventory = player.GetState().Inventory;
             if (inventory != null && inventory.MusicKit != null && inventory.MusicKit.Def.HasValue)
             {

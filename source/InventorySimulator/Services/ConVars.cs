@@ -274,8 +274,10 @@ public static class ConVars
     ///   0  the donor's way: allocate a CEconItemView, run the game's
     ///      constructor over it, fill it in, and hand it to GiveNamedItem as
     ///      the item to use.
-    ///   1  let the weapon be created normally, then fill in the CEconItemView
-    ///      the game already made for it.
+    ///   1  fill in the CEconItemView the game made, from inside the
+    ///      GiveNamedItem post-hook, using the weapon that call returned.
+    ///   2  the same, but after the player has finished spawning, walking
+    ///      WeaponServices.MyWeapons the way RegiveWeapons does.
     ///
     /// 0 segfaults this server, and the bisect says why: the attribute native
     /// is fine — css_invsim_attrtest calls it on a game-owned item view and
@@ -284,14 +286,21 @@ public static class ConVars
     /// stop constructing one. The game makes a perfectly good CEconItemView for
     /// every weapon it creates; 1 waits for that and writes into it.
     ///
-    /// Kept switchable rather than replaced because 0 is what upstream does and
-    /// what worked here until this week, and a build where it works again should
-    /// be able to go back to it.
+    /// 1 crashed too, which narrowed it further rather than wasting the trip.
+    /// css_invsim_attrtest writes to a weapon the player is already holding and
+    /// survives; 1 writes to the weapon GiveNamedItem just returned, from inside
+    /// that call, and does not. Either the value it takes as a weapon is not one,
+    /// or the weapon is not finished being made yet. 2 avoids both questions: it
+    /// waits until the player has spawned and then walks MyWeapons, which is the
+    /// traversal RegiveWeapons has always used here, on weapons that are done.
+    ///
+    /// 0 is kept because it is what upstream does and what worked here until
+    /// this week, and a build where it works again should be able to go back.
     /// </summary>
     public static readonly FakeConVar<int> SkinMethod = new(
         "invsim_skin_method",
-        "0 = construct a CEconItemView and pass it to GiveNamedItem (upstream, crashes here); 1 = fill in the game's own after the fact.",
-        1
+        "0 = construct a CEconItemView and pass it to GiveNamedItem (upstream, crashes here); 1 = fill in the game's own in the give post-hook (crashes here); 2 = fill it in after spawn.",
+        2
     );
 
     public static void Initialize(BasePlugin plugin)
