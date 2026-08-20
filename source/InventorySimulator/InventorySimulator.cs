@@ -59,6 +59,17 @@ public partial class InventorySimulator : BasePlugin
             $" invsim_skin_stage={ConVars.SkinStage.Value}" +
             $" invsim_loadout_stage={ConVars.LoadoutStage.Value}" +
             " (0 = hook installed but inert; see the convar help)");
+        // A view built for one method is not valid for another — 3 builds them
+        // from nothing, 4 from a copy — and they share a cache keyed on player,
+        // team and slot. Switching method live without this compares two builds
+        // using each other's objects.
+        ConVars.SkinMethod.ValueChanged += (_, _) =>
+        {
+            CCSPlayerControllerState.ClearAllEconItemView();
+            SchemaHelper.ForgetTemplate();
+            Server.PrintToConsole("[InventorySimulator] skin method changed — cached item views cleared.");
+        };
+
         ConVars.File.ValueChanged += OnFileChanged;
         ConVars.IsRequireInventory.ValueChanged += OnIsRequireInventoryChanged;
         OnFileChanged(null, ConVars.File.Value);

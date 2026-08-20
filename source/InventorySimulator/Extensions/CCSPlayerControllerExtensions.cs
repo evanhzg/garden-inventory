@@ -257,6 +257,10 @@ public static class CCSPlayerControllerExtensions
             if (!isKnife && data.GearSlot is not (gear_slot_t.GEAR_SLOT_RIFLE or gear_slot_t.GEAR_SLOT_PISTOL))
                 continue;
 
+            // Whatever else happens to this weapon, its item view is one the
+            // game built, which is the only kind we can safely copy from.
+            SchemaHelper.EnsureTemplate(weapon.AttributeManager.Item.Handle);
+
             var item = isKnife
                 ? inventory.GetKnife(self.TeamNum, isFallbackTeam)
                 : inventory.GetWeapon(self.TeamNum, weapon.AttributeManager.Item.ItemDefinitionIndex, isFallbackTeam);

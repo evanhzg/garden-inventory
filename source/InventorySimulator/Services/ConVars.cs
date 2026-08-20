@@ -265,8 +265,8 @@ public static class ConVars
     ///   2  the same, but after the player has finished spawning, walking
     ///      WeaponServices.MyWeapons the way RegiveWeapons does.
     ///   3  identity through GiveNamedItem on a detached view, appearance on the
-    ///      live weapon afterwards. Each half goes to the object that can take
-    ///      it.
+    ///      live weapon afterwards.
+    ///   4  both, on a view copied from one the game made, through GiveNamedItem.
     ///
     /// 0 segfaults this server, and the bisect says why: the attribute native
     /// is fine — css_invsim_attrtest calls it on a game-owned item view and
@@ -297,13 +297,31 @@ public static class ConVars
     /// for. So 3 sends each half where it works: the detached view carries what
     /// the item IS, the weapon the game then creates carries what it LOOKS LIKE.
     ///
+    /// <b>Why 3 was not the end.</b> It stopped the crashing and got identity
+    /// working — the right knife appears, names and StatTrak prefixes show — and
+    /// no paint rendered for anyone, including locally. CounterStrikeSharp says
+    /// why: it warns that CBasePlayerWeapon:m_AttributeManager is not a
+    /// networked field, so SetStateChanged on it is a no-op and an attribute set
+    /// after the entity exists is never sent to a single client. Appearance can
+    /// only be applied at creation, which is what upstream's fourth parameter is
+    /// for and why upstream applies everything before the give.
+    ///
+    /// Which puts appearance back on a detached view, the thing that crashes. 4
+    /// is the way out: copy a view the game made, using CEconItemView::operator=,
+    /// and the copy inherits whatever filled-in state made the game's own views
+    /// safe to write attributes into. SchemaHelper takes that template from the
+    /// first live weapon it sees and keeps it for the map.
+    ///
+    /// 4 falls back to 3 until a template has been taken, so the first spawn of
+    /// a map gets identity without paint rather than nothing.
+    ///
     /// 0 is kept because it is what upstream does and what worked here until
     /// this week, and a build where it works again should be able to go back.
     /// </summary>
     public static readonly FakeConVar<int> SkinMethod = new(
         "invsim_skin_method",
-        "0 = upstream (crashes here); 1 = fill the game's own in the give post-hook (crashes); 2 = fill it in after spawn (safe but cannot carry identity); 3 = identity on the detached view, appearance on the live weapon.",
-        3
+        "0 = upstream (crashes); 1 = give post-hook (crashes); 2 = after spawn (no identity); 3 = identity detached + appearance live (no paint renders); 4 = both, on a view copied from a real one.",
+        4
     );
 
     /// <summary>

@@ -18,6 +18,46 @@ public static class SchemaHelper
     private static bool _loggedConstruction;
 
     /// <summary>
+    /// A persistent CEconItemView copied from one the game made, used as the
+    /// template every other constructed view is copied from.
+    ///
+    /// <b>Why this exists.</b> Setting an attribute on a view we construct from
+    /// nothing segfaults the server; setting the same attribute on one the game
+    /// made does not. The difference has to be inside the object — an attribute
+    /// list whose storage the constructor leaves empty, which the game's own
+    /// views have filled in. CEconItemView::operator= copies a whole view, so
+    /// copying a real one gives our buffer that same filled-in state, and it
+    /// only has to be done once: this copy is kept for the life of the map and
+    /// every later view is copied from it rather than from a live weapon whose
+    /// entity might go away underneath us.
+    /// </summary>
+    public static nint TemplateItemView { get; private set; }
+
+    /// <summary>
+    /// Take the template from the first game-made item view we are handed.
+    /// Cheap and idempotent; callers can hand it every weapon they see.
+    /// </summary>
+    public static void EnsureTemplate(nint liveItemView)
+    {
+        if (TemplateItemView != nint.Zero || liveItemView == nint.Zero)
+            return;
+
+        try
+        {
+            TemplateItemView = CreateCEconItemView(liveItemView).Handle;
+            Server.PrintToConsole(
+                $"[InventorySimulator] template CEconItemView taken from a live weapon (0x{TemplateItemView:x}).");
+        }
+        catch (Exception error)
+        {
+            Server.PrintToConsole("[InventorySimulator] could not take a template item view: " + error.Message);
+        }
+    }
+
+    /// <summary>Forget it, because the weapon it was copied from is gone.</summary>
+    public static void ForgetTemplate() => TemplateItemView = nint.Zero;
+
+    /// <summary>
     /// Allocate a CEconItemView and run the game's constructor over it.
     ///
     /// <b>The buffer is zeroed.</b> Marshal.AllocHGlobal hands back whatever was

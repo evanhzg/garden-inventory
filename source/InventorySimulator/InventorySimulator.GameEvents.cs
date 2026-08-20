@@ -32,7 +32,7 @@ public partial class InventorySimulator
             // painting a weapon mid-creation is what method 1 tried, and the
             // server did not survive it.
             var method = ConVars.SkinMethod.Value;
-            if ((method == 2 || method == 3) && ConVars.SkinStage.Value >= 5)
+            if ((method == 2 || method == 3 || method == 4) && ConVars.SkinStage.Value >= 5)
             {
                 CSS.RunOnTick(Server.TickCount + 8, () =>
                 {

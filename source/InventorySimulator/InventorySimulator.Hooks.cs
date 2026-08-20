@@ -93,7 +93,27 @@ public partial class InventorySimulator
         if (item == null || stage < 5)
             return HookResult.Continue;
 
-        if (ConVars.SkinMethod.Value == 3)
+        if (ConVars.SkinMethod.Value == 4 && SchemaHelper.TemplateItemView != nint.Zero)
+        {
+            // Everything, on a view copied from one the game made, handed to
+            // GiveNamedItem so the weapon is created from it.
+            //
+            // Both halves can go here because the copy fixes the thing that made
+            // a constructed view unusable, and both halves MUST go here: CSS
+            // reports m_AttributeManager as not networked, so an attribute set
+            // after the entity exists reaches nobody. Creation time is the only
+            // time appearance can be applied at all.
+            hook.SetParam(3, controllerState.GetEconItemView(
+                controller.TeamNum,
+                (int)itemDef.DefaultLoadoutSlot,
+                item,
+                copyFrom: SchemaHelper.TemplateItemView,
+                applyAttributes: true,
+                fieldsOverride: ConVars.AttributeFields.Value));
+            return HookResult.Continue;
+        }
+
+        if (ConVars.SkinMethod.Value == 3 || ConVars.SkinMethod.Value == 4)
         {
             // Identity only, on a view the game has not built anything around
             // yet, handed to GiveNamedItem so the weapon is created from it.
