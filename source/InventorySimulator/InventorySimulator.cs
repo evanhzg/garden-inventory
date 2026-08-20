@@ -40,6 +40,10 @@ public partial class InventorySimulator : BasePlugin
         }
 
         VirtualFunctions.GiveNamedItemFunc.Hook(OnGiveNamedItemPre, HookMode.Pre);
+        // Method 1 paints the weapon after the game has made it; the pre-hook
+        // only works out which skin. Both are always installed — which one does
+        // the work is invsim_skin_method, and it is live.
+        VirtualFunctions.GiveNamedItemFunc.Hook(OnGiveNamedItemPost, HookMode.Post);
 
         if (ConVars.IsGetItemInLoadoutHooked.Value)
         {
@@ -51,7 +55,8 @@ public partial class InventorySimulator : BasePlugin
             "[InventorySimulator] hooks: GiveNamedItem=on" +
             $" ProcessUsercmds={(_processUsercmdsHooked ? "on" : "OFF")}" +
             $" GetItemInLoadout={(_getItemInLoadoutHooked ? "on" : "OFF")}" +
-            $" | invsim_skin_stage={ConVars.SkinStage.Value}" +
+            $" | invsim_skin_method={ConVars.SkinMethod.Value}" +
+            $" invsim_skin_stage={ConVars.SkinStage.Value}" +
             $" invsim_loadout_stage={ConVars.LoadoutStage.Value}" +
             " (0 = hook installed but inert; see the convar help)");
         ConVars.File.ValueChanged += OnFileChanged;
@@ -134,6 +139,7 @@ public partial class InventorySimulator : BasePlugin
             _getItemInLoadoutHooked = false;
         }
 
+        VirtualFunctions.GiveNamedItemFunc.Unhook(OnGiveNamedItemPost, HookMode.Post);
         VirtualFunctions.GiveNamedItemFunc.Unhook(OnGiveNamedItemPre, HookMode.Pre);
 
         if (_processUsercmdsHooked)

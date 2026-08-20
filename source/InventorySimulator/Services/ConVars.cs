@@ -268,6 +268,32 @@ public static class ConVars
         0
     );
 
+    /// <summary>
+    /// How to get a player's skin onto a weapon.
+    ///
+    ///   0  the donor's way: allocate a CEconItemView, run the game's
+    ///      constructor over it, fill it in, and hand it to GiveNamedItem as
+    ///      the item to use.
+    ///   1  let the weapon be created normally, then fill in the CEconItemView
+    ///      the game already made for it.
+    ///
+    /// 0 segfaults this server, and the bisect says why: the attribute native
+    /// is fine — css_invsim_attrtest calls it on a game-owned item view and
+    /// the server lives — but the same call on the view we construct kills it.
+    /// So the object is the problem, not the function, and the way out is to
+    /// stop constructing one. The game makes a perfectly good CEconItemView for
+    /// every weapon it creates; 1 waits for that and writes into it.
+    ///
+    /// Kept switchable rather than replaced because 0 is what upstream does and
+    /// what worked here until this week, and a build where it works again should
+    /// be able to go back to it.
+    /// </summary>
+    public static readonly FakeConVar<int> SkinMethod = new(
+        "invsim_skin_method",
+        "0 = construct a CEconItemView and pass it to GiveNamedItem (upstream, crashes here); 1 = fill in the game's own after the fact.",
+        1
+    );
+
     public static void Initialize(BasePlugin plugin)
     {
         plugin.RegisterFakeConVars(typeof(ConVars));
