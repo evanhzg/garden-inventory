@@ -33,11 +33,7 @@ public partial class InventorySimulator : BasePlugin
         // one has not been proven yet. GiveNamedItemFunc is not: it comes from
         // CounterStrikeSharp's gamedata rather than ours, and it is what puts
         // paint on a weapon, so losing it means losing skins entirely.
-        if (ConVars.IsProcessUsercmdsHooked.Value)
-        {
-            Natives.CCSPlayerController_ProcessUsercmds.Hook(OnProcessUsercmds, HookMode.Post);
-            _processUsercmdsHooked = true;
-        }
+        SetProcessUsercmdsHook(ConVars.IsProcessUsercmdsHooked.Value);
 
         VirtualFunctions.GiveNamedItemFunc.Hook(OnGiveNamedItemPre, HookMode.Pre);
         // Method 1 paints the weapon after the game has made it; the pre-hook
@@ -45,11 +41,18 @@ public partial class InventorySimulator : BasePlugin
         // the work is invsim_skin_method, and it is live.
         VirtualFunctions.GiveNamedItemFunc.Hook(OnGiveNamedItemPost, HookMode.Post);
 
-        if (ConVars.IsGetItemInLoadoutHooked.Value)
-        {
-            Natives.CCSPlayerInventory_GetItemInLoadout.Hook(GetItemInLoadout, HookMode.Post);
-            _getItemInLoadoutHooked = true;
-        }
+        SetGetItemInLoadoutHook(ConVars.IsGetItemInLoadoutHooked.Value);
+
+        // Both switches follow the convar afterwards, not just at load.
+        //
+        // Reading them once here was a bug with a specific and unhelpful shape:
+        // cfg/garden-inventory.cfg is exec'd at map start, which is *after* the
+        // plugin loads, so setting invsim_hook_getiteminloadout in it could
+        // never take effect and the log said OFF while the convar said True.
+        // Following the value is also what makes these usable as bisect knobs
+        // without a restart, which is the reason they exist.
+        ConVars.IsProcessUsercmdsHooked.ValueChanged += (_, v) => SetProcessUsercmdsHook(v);
+        ConVars.IsGetItemInLoadoutHooked.ValueChanged += (_, v) => SetGetItemInLoadoutHook(v);
 
         Server.PrintToConsole(
             "[InventorySimulator] hooks: GiveNamedItem=on" +
@@ -91,6 +94,31 @@ public partial class InventorySimulator : BasePlugin
     private bool _processUsercmdsHooked;
 
     private bool _getItemInLoadoutHooked;
+
+    /// <summary>
+    /// Install or remove a hook to match what the convar now says.
+    ///
+    /// Guarded on the current state: hooking twice for one unhook leaves a
+    /// detour installed pointing at an assembly that is on its way out, which
+    /// is a segfault the next time the plugin is replaced.
+    /// </summary>
+    private void SetProcessUsercmdsHook(bool wanted)
+    {
+        if (wanted == _processUsercmdsHooked) return;
+        if (wanted) Natives.CCSPlayerController_ProcessUsercmds.Hook(OnProcessUsercmds, HookMode.Post);
+        else Natives.CCSPlayerController_ProcessUsercmds.Unhook(OnProcessUsercmds, HookMode.Post);
+        _processUsercmdsHooked = wanted;
+        Server.PrintToConsole($"[InventorySimulator] ProcessUsercmds hook {(wanted ? "on" : "off")}.");
+    }
+
+    private void SetGetItemInLoadoutHook(bool wanted)
+    {
+        if (wanted == _getItemInLoadoutHooked) return;
+        if (wanted) Natives.CCSPlayerInventory_GetItemInLoadout.Hook(GetItemInLoadout, HookMode.Post);
+        else Natives.CCSPlayerInventory_GetItemInLoadout.Unhook(GetItemInLoadout, HookMode.Post);
+        _getItemInLoadoutHooked = wanted;
+        Server.PrintToConsole($"[InventorySimulator] GetItemInLoadout hook {(wanted ? "on" : "off")}.");
+    }
 
     /// <summary>
     /// Guarded on the current state rather than acting on every raise: a convar
@@ -144,20 +172,12 @@ public partial class InventorySimulator : BasePlugin
             _activateHooked = false;
         }
 
-        if (_getItemInLoadoutHooked)
-        {
-            Natives.CCSPlayerInventory_GetItemInLoadout.Unhook(GetItemInLoadout, HookMode.Post);
-            _getItemInLoadoutHooked = false;
-        }
+        SetGetItemInLoadoutHook(false);
 
         VirtualFunctions.GiveNamedItemFunc.Unhook(OnGiveNamedItemPost, HookMode.Post);
         VirtualFunctions.GiveNamedItemFunc.Unhook(OnGiveNamedItemPre, HookMode.Pre);
 
-        if (_processUsercmdsHooked)
-        {
-            Natives.CCSPlayerController_ProcessUsercmds.Unhook(OnProcessUsercmds, HookMode.Post);
-            _processUsercmdsHooked = false;
-        }
+        SetProcessUsercmdsHook(false);
 
         RemoveListener<Listeners.OnEntityCreated>(OnEntityCreated);
         RemoveListener<Listeners.OnEntityDeleted>(OnEntityDeleted);
