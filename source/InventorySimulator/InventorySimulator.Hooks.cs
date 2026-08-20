@@ -93,6 +93,16 @@ public partial class InventorySimulator
         if (item == null || stage < 5)
             return HookResult.Continue;
 
+        // A knife is the only item whose definition index has to change here,
+        // and a view that disagrees with the entity GiveNamedItem is building
+        // takes the server down on this build. GetItemInLoadout is where knives
+        // belong — see the convar.
+        if (itemDef.DefaultLoadoutSlot == loadout_slot_t.LOADOUT_SLOT_MELEE
+            && !ConVars.IsMeleeSkinnedViaGive.Value)
+        {
+            return HookResult.Continue;
+        }
+
         // One line naming what is about to be applied to what, because "my skins
         // look wrong" is not a report anybody can act on and this turns it into
         // one. Level 2 adds the per-attribute lines underneath.

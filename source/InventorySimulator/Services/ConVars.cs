@@ -367,6 +367,33 @@ public static class ConVars
         383
     );
 
+    /// <summary>
+    /// Whether knives are skinned through the GiveNamedItem hook.
+    ///
+    /// <b>Off, and this is the one place we deliberately differ from upstream's
+    /// call site while keeping its architecture.</b> A knife is the only item
+    /// whose definition index genuinely has to change — you are given
+    /// weapon_knife_t and the econ item has to say Karambit — and on this build
+    /// handing GiveNamedItem a view that disagrees with the entity it is
+    /// building segfaults the server. It did so at 21:25 on 20 August, on the
+    /// line "give weapon_knife_t def=59 ... paint=413", which is a Karambit
+    /// skin on a default knife.
+    ///
+    /// Guns are unaffected because their definition never changes: an AK skin is
+    /// still an AK, so the view and the entity agree.
+    ///
+    /// Knives, gloves and agents belong to CCSPlayerInventory::GetItemInLoadout
+    /// anyway — that is where the game asks what is in a loadout, before it has
+    /// built anything, and where upstream substitutes them. It also has a real
+    /// item view of the right item to copy from, which is what method 4 needs
+    /// and what a single shared template cannot be.
+    /// </summary>
+    public static readonly FakeConVar<bool> IsMeleeSkinnedViaGive = new(
+        "invsim_skin_melee_via_give",
+        "Skin knives through the GiveNamedItem hook. Off: they go through GetItemInLoadout instead, which is where they belong.",
+        false
+    );
+
     public static void Initialize(BasePlugin plugin)
     {
         plugin.RegisterFakeConVars(typeof(ConVars));

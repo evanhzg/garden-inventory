@@ -40,13 +40,24 @@ public partial class InventorySimulator
                     {
                         if (player.IsValid && player.PawnIsAlive)
                         {
-                            // Method 2 writes everything the mask allows.
-                            // Method 3 writes appearance only — identity went in
-                            // through GiveNamedItem, on a view the game had not
-                            // built a weapon around yet.
-                            player.ApplySkinsToCarriedWeapons(method == 3
-                                ? ConVars.AttributeFields.Value & CEconItemViewExtensions.AppearanceFields
-                                : null);
+                            // What this pass is for depends on the method.
+                            //
+                            //   2  writes everything the mask allows.
+                            //   3  writes appearance only; identity went in
+                            //      through GiveNamedItem, before the weapon
+                            //      existed.
+                            //   4  writes NOTHING. It applied both halves at
+                            //      creation, and this pass runs only to harvest
+                            //      a template item view. Passing the full mask
+                            //      here — which is what it did — wrote identity
+                            //      onto live weapons a second time, which is the
+                            //      exact thing that makes a weapon unrenderable.
+                            player.ApplySkinsToCarriedWeapons(method switch
+                            {
+                                3 => ConVars.AttributeFields.Value & CEconItemViewExtensions.AppearanceFields,
+                                4 => 0,
+                                _ => null,
+                            });
                         }
                     }
                     catch (Exception error)
