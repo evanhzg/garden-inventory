@@ -34,13 +34,6 @@ public static class ConVars
         false
     );
 
-    /// <summary>Garden (R10): equip a random loadout for every player at each map/connect.</summary>
-    public static readonly FakeConVar<bool> IsRandomLoadoutEachMap = new(
-        "invsim_random_loadout_each_map",
-        "Automatically equip a random website loadout for each player on every map.",
-        false
-    );
-
     public static readonly FakeConVar<bool> IsWsImmediately = new(
         "invsim_ws_immediately",
         "Apply skin changes immediately without requiring a respawn.",

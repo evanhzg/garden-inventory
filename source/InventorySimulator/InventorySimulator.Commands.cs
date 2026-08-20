@@ -66,82 +66,8 @@ public partial class InventorySimulator
         }
     }
 
-    [ConsoleCommand(
-        "css_loadout",
-        "Garden fork: !loadout <name> | random | (no args = center menu)."
-    )]
-    public void OnLoadoutCommand(CCSPlayerController? player, CommandInfo info)
-    {
-        if (player == null)
-            return;
-        var prefix = InventorySimulatorCtx.GetChatPrefix();
-        if (!Api.HasApiKey())
-        {
-            player.PrintToChat(Localizer["invsim.loadout_disabled", prefix]);
-            return;
-        }
 
-        var name = info.ArgCount > 1 ? info.ArgString.Trim() : "";
 
-        // R9: no argument opens the center menu; "random" picks any other loadout.
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            OpenLoadoutMenu(player);
-            return;
-        }
-
-        if (name.Equals("random", StringComparison.OrdinalIgnoreCase))
-        {
-            SelectRandomLoadout(player);
-            return;
-        }
-
-        // Name matching is case-insensitive on the website (findLoadout).
-        SelectLoadoutByName(player, name);
-    }
-
-    [ConsoleCommand(
-        "css_borrow",
-        "Garden fork: !borrow <key> — import a shared loadout by its short key."
-    )]
-    public void OnBorrowCommand(CCSPlayerController? player, CommandInfo info)
-    {
-        if (player == null)
-            return;
-        var prefix = InventorySimulatorCtx.GetChatPrefix();
-        if (!Api.HasApiKey())
-        {
-            player.PrintToChat(Localizer["invsim.loadout_disabled", prefix]);
-            return;
-        }
-
-        var key = info.ArgCount > 1 ? info.ArgString.Trim() : "";
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            player.PrintToChat($"{prefix} Usage: !borrow <key> (get a key from the website's Share button)");
-            return;
-        }
-
-        BorrowLoadout(player, key);
-    }
-
-    [ConsoleCommand(
-        "css_loadouts",
-        "Garden fork (R9): lists all your website loadouts."
-    )]
-    public void OnLoadoutsCommand(CCSPlayerController? player, CommandInfo _)
-    {
-        if (player == null)
-            return;
-        var prefix = InventorySimulatorCtx.GetChatPrefix();
-        if (!Api.HasApiKey())
-        {
-            player.PrintToChat(Localizer["invsim.loadout_disabled", prefix]);
-            return;
-        }
-
-        ListLoadouts(player);
-    }
 
     [ConsoleCommand(
         "css_wslogin",

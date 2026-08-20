@@ -83,6 +83,11 @@ public partial class InventorySimulator : BasePlugin
     /// The convar subscriptions matter for the same reason: ValueChanged holds
     /// a delegate into this assembly, and cfg/garden-inventory.cfg is exec'd on
     /// every map start.
+    ///
+    /// The loadout menu used to be taken down here too. It lives in R5e-games
+    /// now — it never needed a signature, only an HTTP request and a centre
+    /// panel, and keeping it out here meant it could not share that panel with
+    /// the gun and practice menus. This plugin is the skins half.
     /// </summary>
     public override void Unload(bool hotReload)
     {
@@ -101,8 +106,6 @@ public partial class InventorySimulator : BasePlugin
 
         RemoveListener<Listeners.OnEntityCreated>(OnEntityCreated);
         RemoveListener<Listeners.OnEntityDeleted>(OnEntityDeleted);
-
-        UnloadLoadoutMenu();
 
         CCSPlayerControllerState.ClearAllEconItemView();
     }
